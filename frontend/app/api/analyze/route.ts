@@ -1,14 +1,14 @@
 import { sensitive } from '@/app/m/privacy';
 import { NextResponse } from 'next/server';
 import { rateLimit } from '@/lib/guard';
-import { AiError, aiInfo, visionJson } from '@/lib/ai';
+import { aiInfo } from '@/lib/ai';
+import { readReceipt } from '@/lib/analyze';
 import { fail, serverError } from '@/lib/http';
-import { isReadable, normalizeAi } from '@/lib/parse-ai';
-import { RECEIPT_PROMPT, RECEIPT_SCHEMA } from '@/lib/receipt-prompt';
+import { isReadable } from '@/lib/parse-ai';
 import { regionOf } from '@/lib/region';
 import { checkRules, expenseAmount } from '@/lib/rules';
 import { BUCKET, supabaseAdmin } from '@/lib/supabase';
-import type { AiResult, AnalyzeResponse } from '@/lib/types';
+import type { AnalyzeResponse } from '@/lib/types';
 
 export const runtime = 'nodejs';
 export const maxDuration = 60;
@@ -55,30 +55,17 @@ export async function POST(req: Request) {
       imageBase64 = Buffer.from(await data.arrayBuffer()).toString('base64');
     }
 
-    // 응답 형식이 깨지면 1회만 재시도. 배포 환경의 60초 제한 안에 두 번 다 끝나야 한다.
+    // 휴대폰 직접 분석은 40초 안에 답해야 해서 재시도하지 않는다.
     const timeoutMs = direct ? 35_000 : aiInfo().local ? undefined : 27_000;
-    let regionCity: string | null = null;
-    let raw: unknown = null;
-    let reason = '영수증에서 금액과 상호를 찾지 못함';
-    let result: AiResult | null = null;
-    for (let i = 0; i < (direct ? 1 : 2) && !result; i++) {
-      try {
-        raw = await visionJson({ prompt: RECEIPT_PROMPT, schema: RECEIPT_SCHEMA, imageBase64, mimeType, timeoutMs });
-        result = normalizeAi(raw);
-        regionCity = regionOf(result.fields.address);
-        if (direct) {
-          const f = result.fields;
-          delete f.items;
-          delete f.address;
-          delete f.currency;
-          if (f.vendor && sensitive(f.vendor)) delete f.vendor;
-          if (f.approvalNo && (sensitive(f.approvalNo) || !/^[a-zA-Z0-9-]{1,11}$/.test(f.approvalNo))) delete f.approvalNo;
-        }
-      } catch (e) {
-        reason = e instanceof AiError ? e.message : 'AI 응답 시간 초과 또는 형식 오류';
-        if (!direct) console.error('analyze', e instanceof Error ? e.message : e);
-        if (e instanceof AiError && e.message.includes('키가')) break; // 설정 문제는 다시 해도 같다
-      }
+    const { raw, result, reason } = await readReceipt(imageBase64, mimeType, timeoutMs, direct ? 1 : 2, direct); // 비공개 전체 사진은 캐시하지 않는다
+    const regionCity = result ? regionOf(result.fields.address) : null;
+    if (result && direct) {
+      const f = result.fields;
+      delete f.items;
+      delete f.address;
+      delete f.currency;
+      if (f.vendor && sensitive(f.vendor)) delete f.vendor;
+      if (f.approvalNo && (sensitive(f.approvalNo) || !/^[a-zA-Z0-9-]{1,11}$/.test(f.approvalNo))) delete f.approvalNo;
     }
     if (!result || !isReadable(result)) return NextResponse.json(failed('영수증을 읽지 못했어요. 직접 입력해 주세요.', reason));
 
