@@ -2,6 +2,7 @@
 import Link from 'next/link';
 import { useParams, useRouter, useSearchParams } from 'next/navigation';
 import { Suspense, useCallback, useEffect, useRef, useState } from 'react';
+import { pointCalc } from '@/lib/domestic';
 import type { FieldCheck, ReceiptRow, VerifyResult } from '@/lib/types';
 import { analyzeReceipt, confirmReceipts, fetchNames, fetchReceipt, fetchReceipts, fetchVerify, markSampled, recordSeconds, type Names } from '../../_lib/data';
 import { bizNoText, bucketOf, maskName, ruleChecks, won, type Bucket } from '../../_lib/format';
@@ -150,7 +151,11 @@ function Detail() {
             <dt>계정과목</dt><dd>{[r.accountCode && (names.account[r.accountCode] ?? r.accountCode), r.subAccountCode && (names.account[r.subAccountCode] ?? r.subAccountCode)].filter(Boolean).join(' > ') || '-'}</dd>
             <dt>프로젝트</dt><dd>{r.projectId ? names.project[r.projectId] ?? r.projectId : '-'}</dd>
             <dt>동반 인원</dt><dd>{r.companionCount ? `${r.companionCount}명 (${r.companions.map((c) => ('externalName' in c ? maskName(c.externalName) : maskName(c.employeeName))).join(', ')})` : '없음'}</dd>
-            <dt>비용처리 금액</dt><dd className="ax-num ax-strong">{won(r.expenseAmount)}원</dd>
+            {!!r.fields.pointsUsed && (() => {
+              const c = pointCalc(r.fields);
+              return <><dt>포인트 처리</dt><dd className="ax-num">{c ? `차감 전 ${won(c.gross)}원 − 포인트 ${won(c.points)}원 = ${won(c.paid)}원` : `포인트 ${won(r.fields.pointsUsed)}원 · 차감 여부 확인 필요`}</dd></>;
+            })()}
+            <dt>비용처리 금액</dt><dd className="ax-num ax-strong">{r.expenseAmount == null ? '확인 필요' : `${won(r.expenseAmount)}원`}</dd>
           </dl>
         </section>
 

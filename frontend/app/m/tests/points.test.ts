@@ -41,13 +41,14 @@ test("할인 후 세액·총액 유지, 두 번 차감하지 않음", () => {
   assert.equal(assessPayment(fields(f)).review, "");
   assert.equal(fields(f).total, 9900);
 });
-test("카드와 포인트 복합결제는 계산이 맞아도 검토", () => {
+test("카드와 포인트 복합결제는 계산이 맞으면 정상, 비용은 포인트 제외", () => {
   assert.equal(issue(split), undefined);
   const result = assessPayment(fields(split));
   assert.equal(result.sum, 11000);
-  assert.match(result.review, /재무팀/);
+  assert.equal(result.review, "");
+  assert.equal(expense(split), 8000); // 11,000 − 포인트 2,000 − 부가세 1,000
   assert.match(assessPayment(fields({ ...split, cardPaid: "8900" })).review, /10,900원/);
-  assert.match(assessPayment(fields({ ...split, cardPaid: undefined })).review, /승인금액/);
+  assert.equal(assessPayment(fields({ ...split, cardPaid: undefined })).review, "");
   assert.match(assessPayment(fields({ ...split, pointMode: undefined })).review, /할인/);
 });
 test("전액 포인트 결제에서만 승인번호 생략 가능", () => {
@@ -68,7 +69,7 @@ test("보증금 별도 합산, 중복 계상·일반 합계 오류 차단", () =
 test("세액 기준이 다르거나 금액이 불명확하면 자동 수정 없이 확인 요청", () => {
   const f = { ...split, total: "9000" };
   assert.equal(issue(f), undefined);
-  assert.match(assessPayment(fields(f)).review, /세부 금액/);
+  assert.match(assessPayment(fields(f)).review, /이미 뺀/);
   assert.ok(issue({ ...d, total: "9000" }));
   assert.equal(fields(f).vat, 1000);
   assert.equal(assessPayment({ total: 500, vat: 0 }).sum, null);

@@ -24,7 +24,7 @@ AI가 입력한 항목과 사원이 바꾼 금액은 최종 확인 화면에서 
 
 ```sh
 npm ci
-node --conditions=react-server --import tsx --test app/m/tests/mobile.test.ts app/m/tests/points.test.ts app/m/tests/scan.test.ts lib/receipt.test.mjs lib/payment-server.test.ts
+node --conditions=react-server --import tsx --test app/m/tests/mobile.test.ts app/m/tests/points.test.ts app/m/tests/scan.test.ts lib/receipt.test.mjs lib/payment-server.test.ts lib/points-accounting.test.ts
 npm run build
 npm run dev
 ```

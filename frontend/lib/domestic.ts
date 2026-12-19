@@ -8,8 +8,8 @@ export const extraLabels = {
 export const extraKeys = Object.keys(extraLabels) as (keyof typeof extraLabels)[];
 export const modeNames = {
   review: "구분이 어려워요 · 확인 필요",
-  split: "결제수단으로 사용",
-  discount: "합계에 이미 반영된 할인",
+  split: "결제수단으로 사용 (총액은 포인트 차감 전)",
+  discount: "총액에서 이미 차감됨",
 };
 export type PointMode = keyof typeof modeNames;
 export type Payment = Partial<Record<keyof typeof extraLabels, number>> & { pointMode?: PointMode };
@@ -40,6 +40,45 @@ export function paymentError(raw: Payment) {
     return "사용한 포인트를 원으로 환산한 금액을 입력해 주세요.";
 }
 const won = (n: number) => n.toLocaleString("ko-KR") + "원";
+
+/**
+ * 포인트 회계 기준 (2026-12-19 멘토링): 개인 포인트로 낸 금액은 회사 비용이 아니다.
+ *   비용 인정 결제금액 = 포인트 차감 전 구매금액 − 사용 포인트
+ *   비용처리 금액     = 비용 인정 결제금액 − 영수증에 적힌 부가세 (부가세는 다시 계산하지 않는다)
+ * total의 뜻은 pointMode가 정한다. split이면 포인트 차감 전 금액, discount면 이미 차감한 금액이다.
+ * 그래서 포인트는 split에서만 한 번 뺀다. discount에서 또 빼면 이중 차감이 된다.
+ * 구분이 불확실(review)하거나 계산이 음수가 되면 null: 임의로 정하지 않고 '확인 필요'로 둔다.
+ */
+export type PointCalc = { gross: number; points: number; paid: number; expense: number | null };
+export function pointCalc(f: Amounts & { isForeign?: boolean | null }): PointCalc | null {
+  const { total, vat } = f;
+  if (!isWon(total)) return null;
+  if (f.isForeign) return { gross: total, points: 0, paid: total, expense: total };
+  const { pointsUsed, pointMode } = paymentOf(f);
+  if (pointMode === "review" || (pointsUsed && !pointMode)) return null;
+  const points = pointsUsed ?? 0;
+  const gross = pointMode === "discount" ? total + points : total;
+  const paid = gross - points;
+  if (paid < 0 || gross > 2147483647) return null;
+  const expense = isWon(vat) && paid - vat >= 0 ? paid - vat : null;
+  return { gross, points, paid, expense };
+}
+
+/**
+ * 공급가액+면세+부가세(+보증금) 합계가 포인트 기준으로 설명되는지.
+ * ok: 합계가 total과 같거나, discount에서 합계가 포인트 차감 전 금액과 같음.
+ * double: split인데 total이 이미 포인트를 뺀 금액으로 보임 (이중 차감 위험) → 확인 필요.
+ */
+export function sumByPoints(sum: number, f: Amounts): "ok" | "double" | "no" {
+  if (!isWon(f.total)) return "no";
+  if (sum === f.total) return "ok";
+  const { pointsUsed, pointMode } = paymentOf(f);
+  if (!pointsUsed) return "no";
+  if (pointMode === "discount" && sum === f.total + pointsUsed) return "ok";
+  if (pointMode === "split" && sum === f.total + pointsUsed) return "double";
+  return "no";
+}
+
 export function assessPayment(f: Amounts) {
   const { pointsUsed, pointMode, cardPaid, couponDiscount, deposit } = paymentOf(f);
   const { total, taxableSupply, taxFree, vat } = f;
@@ -49,7 +88,14 @@ export function assessPayment(f: Amounts) {
       : null;
   const notes: string[] = [];
   let error = paymentError(f);
-  if (isWon(total) && sum !== null && sum !== total) {
+  const bySum = sum === null ? "no" : sumByPoints(sum, f);
+  if (bySum === "double")
+    notes.push(
+      "포인트를 이미 뺀 금액이 총액에 들어간 것 같아요. 결제수단으로 쓴 포인트라면 총액은 포인트 차감 전 금액 " +
+        won(sum!) +
+        "이어야 해요. 영수증 합계가 이미 차감된 금액이면 '총액에서 이미 차감됨'으로 바꿔 주세요.",
+    );
+  else if (isWon(total) && sum !== null && sum !== total && bySum !== "ok") {
     const diff = sum - total;
     const discounts = [
       couponDiscount,
@@ -68,24 +114,23 @@ export function assessPayment(f: Amounts) {
         ? "포인트 사용액을 읽지 못했어요. 원화 금액을 확인해 주세요."
         : "포인트를 할인과 결제 중 어디에 적용했는지 확인해 주세요.",
     );
-  if (pointMode === "split") {
-    notes.push(
-      cardPaid == null
-        ? "실제 카드 승인금액을 확인해 주세요."
-        : "포인트 결제분의 비용 인정 범위와 부가세를 재무팀에서 확인해 주세요.",
-    );
-  }
   if (isWon(total) && cardPaid != null && pointMode !== "review") {
     const paid = cardPaid + (pointMode === "split" ? pointsUsed! : 0);
     if (paid !== total)
       notes.push(
-        "결제수단 합계 " +
-          won(paid) +
-          "과 영수증 합계 " +
-          won(total) +
-          "이 달라요. 추가 결제수단을 확인해 주세요.",
+        pointMode === "split" && cardPaid === total
+          ? "카드 승인금액이 총액과 같아요. 총액이 이미 포인트를 뺀 금액이면 '총액에서 이미 차감됨'으로 바꿔 주세요."
+          : pointMode === "discount" && pointsUsed && cardPaid + pointsUsed === total
+            ? "카드 승인금액이 총액보다 포인트만큼 적어요. 총액이 포인트 차감 전 금액이면 '결제수단으로 사용'으로 바꿔 주세요."
+            : "결제수단 합계 " +
+              won(paid) +
+              "과 영수증 합계 " +
+              won(total) +
+              "이 달라요. 추가 결제수단을 확인해 주세요.",
       );
   }
+  if (pointsUsed && pointMode !== "review" && isWon(total) && isWon(vat) && pointCalc(f)?.expense == null)
+    notes.push("포인트 사용액이 커서 비용처리 금액이 0원보다 작아요. 회계 기준에 없는 경우라 재무팀 확인이 필요해요.");
   if (isWon(total) && isWon(vat) && vat > total)
     error = "부가세가 총액보다 커요. 영수증 합계를 확인해 주세요.";
   return { sum, error, review: notes.join(" ") };
