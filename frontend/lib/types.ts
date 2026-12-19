@@ -1,6 +1,7 @@
 // 공통 타입 (docs/spec.md 3절) — 병렬 작업의 계약. 바꾸면 팀에 먼저 알린다.
 
-export type ReceiptFields = {
+import type { Payment } from './domestic';
+export type ReceiptFields = Payment & {
   bizNo: string; // 사업자등록번호 10자리, 하이픈 없이
   vendor: string; // 거래처
   paidAt: string; // YYYY-MM-DD
@@ -40,8 +41,9 @@ export type Companion =
 
 /** POST /api/receipts 요청 본문 */
 export type ReceiptCreate = Partial<ReceiptFields> & {
-  imagePath: string; // POST /api/upload 응답의 path
-  imageHash: string; // POST /api/upload 응답의 hash
+  entryMode?: "manual";
+  imagePath?: string; // 직접 입력한 미첨부 건은 서버에서 식별자 생성
+  imageHash?: string; // POST /api/upload 응답의 hash
   employeeId?: string; // 데모 기본 'demo-employee'
   accountCode?: string; // 계정과목 code (GET /api/accounts)
   subAccountCode?: string; // 세부계정 code
@@ -76,3 +78,14 @@ export type ProjectLookup = { projectId: string; name: string };
 
 /** 실패 응답은 항상 이 모양 (한국어 메시지) */
 export type ApiError = { error: string };
+
+/** POST /api/analyze 응답. 못 읽으면 ok=false 이고 fields가 비어 있다 (빈 폼 + message 표시) */
+export type AnalyzeResponse = AiResult & {
+  ok: boolean;
+  message?: string;
+  reason?: string; // 실패 원인 (설정 점검용. 화면에는 message를 쓴다)
+  expenseAmount: number | null; // 비용처리 금액
+  regionCity: string | null; // 시 단위 지역
+  checks: FieldCheck[]; // 금액 합계, 부가세, 사업자번호 검사
+  aiRaw: unknown; // 등록할 때 ReceiptCreate.aiRaw 로 그대로 전달
+};
