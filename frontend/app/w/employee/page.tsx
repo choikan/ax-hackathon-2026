@@ -1,5 +1,6 @@
 'use client';
 import Link from 'next/link';
+import { assessPayment } from '@/lib/domestic';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import type { ReceiptRow } from '@/lib/types';
 import { deleteReceipt, downloadExcel, fetchDepts, fetchNames, fetchReceipts, personOf, updateReceipt, type Names, type ReceiptPatch } from '../_lib/data';
@@ -39,13 +40,13 @@ function EditModal({ row, onClose, onSaved }: { row: ReceiptRow; onClose: () => 
       } else (patch as Record<string, unknown>)[k] = v;
     }
     if (!patch.paidAt || !/^\d{4}-\d{2}-\d{2}$/.test(patch.paidAt)) return setErr('결제일을 확인해 주세요.');
-    if ((patch.taxableSupply ?? 0) + (patch.taxFree ?? 0) + (patch.vat ?? 0) !== patch.total)
-      return setErr('총 결제금액 = 과세 공급가액 + 면세 + 부가세가 되도록 맞춰 주세요.');
+    const payment = assessPayment({ ...row.fields, ...patch });
+    if (payment.error) return setErr(payment.error);
     setBusy(true);
     setErr('');
     try {
       const saved = await updateReceipt(row.id, patch);
-      onSaved(saved ?? { ...row, fields: { ...row.fields, ...patch }, expenseAmount: (patch.total ?? 0) - (patch.vat ?? 0), verifyStatus: 'unverified' });
+      onSaved(saved ?? { ...row, fields: { ...row.fields, ...patch }, expenseAmount: payment.review ? null : (patch.total ?? 0) - (patch.vat ?? 0), verifyStatus: payment.review ? 'warn' : 'unverified' });
     } catch (e) {
       setErr((e as Error).message);
       setBusy(false);
@@ -97,7 +98,16 @@ export default function EmployeePage() {
     setError('');
     setRows(null);
     fetchReceipts()
-      .then(setRows)
+      .then((items) => {
+        setRows(items);
+        // 모바일 등록 직후 개인별 행을 선택한다. 선택 해제하면 팀 월말 전체 목록으로 돌아간다.
+        try {
+          const id = sessionStorage.getItem('ax-last-receipt');
+          const last = items.find((item) => item.id === id);
+          if (last) setPerson(last.employeeId);
+          sessionStorage.removeItem('ax-last-receipt');
+        } catch { /* 저장소 미지원 시 기본 전체 보기 */ }
+      })
       .catch((e) => setError(e.message));
     fetchNames().then(setNames);
     fetchDepts().then(setDepts);
@@ -215,6 +225,7 @@ export default function EmployeePage() {
           {(dept || person) && <button className="ax-btn ax-btn-secondary" onClick={() => { setDept(''); setPerson(''); }}>선택 해제</button>}
           <button className="ax-btn ax-btn-primary" onClick={onExport} disabled={busy || !shown.length}>{busy ? '만드는 중' : 'ERP 입력목록 엑셀 내보내기'}</button>
         </div>
+        {shown.some(r => r.expenseAmount == null) && <p className="ax-muted">미확정 비용은 비용처리 합계에서 제외합니다.</p>}
         {notice && <div className="ax-alert ax-alert-info" role="status">{notice}</div>}
         <div className="ax-table-wrap">
           <table className="ax-table">
@@ -232,7 +243,11 @@ export default function EmployeePage() {
                   <td>{showName(who(r).name)}</td>
                   <td>{who(r).dept}</td>
                   <td>{r.fields.vendor ?? '-'}</td>
-                  <td className="r">{won(r.fields.total)}</td>
+                  <td className="r">{won(r.fields.total)}
+                    {!!r.fields.pointsUsed && <div className="ax-muted">포인트 {won(r.fields.pointsUsed)}원</div>}
+                    {!!r.fields.couponDiscount && <div className="ax-muted">쿠폰 {won(r.fields.couponDiscount)}원</div>}
+                    {r.fields.cardPaid != null && r.fields.cardPaid !== r.fields.total && <div className="ax-muted">카드 {won(r.fields.cardPaid)}원</div>}
+                  </td>
                   <td className="r">{won(r.fields.taxableSupply)}</td>
                   <td className="r">{won(r.fields.taxFree)}</td>
                   <td className="r">{won(r.fields.vat)}</td>
