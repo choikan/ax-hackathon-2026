@@ -16,6 +16,7 @@ export function TopNav() {
   const items = [
     { href: '/w/employee', label: '내 사용 내역' },
     { href: '/w/admin', label: '관리자 검토함' },
+    { href: '/w/verify', label: '전표 검증' },
   ];
   return (
     <nav className="ax-nav">
