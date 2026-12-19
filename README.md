@@ -38,12 +38,19 @@ cd ax-hackathon-2026
 cp .env.example .env   # 값은 팀 채팅 말고 각자 안전하게 공유
 ```
 
-실행 방법 (스택이 정해지면 채우기):
+### 백엔드 (Python + Supabase)
 
 ```bash
-# 설치:
-# 실행:
+cd backend
+pip install -r requirements.txt
+# .env 에 SUPABASE_URL, SUPABASE_SECRET_KEY 입력 (Supabase > Project Settings > API Keys)
+python load_erp.py 전표_개발.xlsx --dry   # 전표 파싱만 확인 (DB에 안 씀)
+python load_erp.py 전표_개발.xlsx         # DB 적재 (실데이터는 운영진 승인 후)
 ```
+
+- DB 스키마: `backend/supabase_schema.sql` (SQL Editor에서 한 번 실행)
+- 모든 테이블 RLS ON·정책 없음 → 브라우저 키로는 접근 불가, 백엔드 secret 키만 접근
+- 카드번호·카드 소유자는 저장하지 않음. 영수증 이미지는 `privacy.blur_regions`로 카드번호 영역을 가린 뒤 비공개 버킷 `receipts`에 업로드
 
 ## 협업 규칙
 
