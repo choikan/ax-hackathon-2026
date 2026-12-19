@@ -38,14 +38,16 @@ export function checkRules(r: ReceiptInput): FieldCheck[] {
   }
 
   if (isNum(total) && isNum(supply) && isNum(vat)) {
-    const sum = supply + vat + taxFree;
+    const sum = supply + vat + taxFree + (r.deposit ?? 0);
     const rest = total - sum;
     const ok = rest === 0 || (rest < 0 && rest > -10); // 10원 미만 단수할인 허용
+    const explained = rest < 0 && [r.pointsUsed, r.couponDiscount, (r.pointsUsed ?? 0) + (r.couponDiscount ?? 0)].includes(-rest);
     const bag = rest > 0 && rest <= 500 && rest % 10 === 0;
     checks.push({
       field: 'rule:sum', label: '합계 검증', receipt: total,
-      status: ok ? 'ok' : bag ? 'warn' : 'mismatch',
+      status: ok ? 'ok' : bag || explained ? 'warn' : 'mismatch',
       message: ok ? undefined
+        : explained ? '포인트·쿠폰 적용 전후 금액을 확인해 주세요.'
         : bag ? `${rest}원이 남습니다. 봉투값이면 면세 금액에 더해 주세요.`
         : `공급가액+부가세+면세 합계 ${sum.toLocaleString('ko-KR')}원이 총액과 다릅니다.`,
     });
@@ -53,6 +55,10 @@ export function checkRules(r: ReceiptInput): FieldCheck[] {
     checks.push({ field: 'rule:sum', label: '합계 검증', status: 'warn', message: '금액이 비어 있어 합계를 확인할 수 없습니다.' });
   }
 
+  if (r.pointMode === 'split' || r.pointMode === 'review' || (r.pointsUsed && !r.pointMode)) {
+    checks.push({ field: 'pointsUsed', label: '포인트 결제', receipt: r.pointsUsed ?? undefined, status: 'warn',
+      message: '결제수단과 포인트 사용액을 확인해 주세요.' });
+  }
   if (isNum(supply) && isNum(vat)) {
     const expected = Math.round(supply * 0.1);
     const ok = Math.abs(vat - expected) <= 1; // 원 단위 오차 허용
