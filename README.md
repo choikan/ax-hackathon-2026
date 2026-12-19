@@ -102,6 +102,12 @@ npm run dev        # http://localhost:3000
 
 사내 LLM은 GPU 1장이라 개발 중에는 쓰지 않고 최종 시연 때만 쓴다.
 
+속도·토큰 절약 장치 (`lib/ai.ts`, 수치는 [docs/ai-performance.md](docs/ai-performance.md)):
+- 사진을 긴 변 1600px JPEG로 줄여 보낸다(`AI_IMAGE_MAX_PX`, 사내 LLM은 1280 권장).
+- 같은 사진·모델·지시문이면 결과를 메모리 캐시에서 바로 준다(비공개 전체 사진은 캐시 안 함). 시간 초과는 다시 기다리지 않는다.
+- 동시 요청은 사내 LLM 2건, 외부 6건씩 줄 세운다(`AI_CONCURRENCY`). 최근 호출 시간·토큰은 `GET /api/ai/stats`.
+- 측정: `cd frontend && NODE_OPTIONS=--conditions=react-server npx tsx scripts/ai-bench.ts 사진.jpg ...` (키가 있으면 개선 전후 실제 호출 비교)
+
 ### 전표 검증 화면 (`/w/verify`)
 
 ERP 전표 엑셀 1개와 영수증 원본(PDF, PPTX, XLSX) 여러 개를 올려 한 번에 검증한다. 실제 영수증을 외부에 올리지 않도록 검증 엔진은 노트북에서 실행한다.
