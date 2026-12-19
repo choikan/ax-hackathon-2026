@@ -319,7 +319,7 @@
 .mobile input::placeholder {
   color: #75839b;
 }
-.mobile label .uncertain:not([type="file"]):not([type="checkbox"]) {
+.mobile .entry .uncertain:not([type="file"]):not([type="checkbox"]) {
   border-color: #dba121;
   background: #fffbeb;
 }
@@ -407,7 +407,160 @@
     padding-inline: 0;
   }
 }
-/* 사람 확인: AI가 채운 칸 표시와 "영수증과 같아요" 버튼 */
+.mobile .extra {
+  border-block: 1px solid var(--line);
+  padding: 5px 0;
+}
+.mobile .extra summary {
+  line-height: 28px;
+  padding: 12px 0;
+}
+.mobile .extra .stack {
+  padding: 0 0 12px;
+  gap: 14px;
+}
+.mobile .breakdown {
+  background: #edf1f6;
+  border-radius: 12px;
+  padding: 14px;
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 8px;
+  font-size: 14px;
+}
+.mobile .breakdown strong {
+  text-align: right;
+}
+.mobile .review {
+  background: #fff7e8;
+  border: 1px solid #efd6a3;
+  color: #704309;
+  padding: 14px;
+  border-radius: 12px;
+  font-size: 14px;
+}
+.mobile .review p {
+  margin: 6px 0;
+  color: inherit;
+  font-size: inherit;
+}
+.mobile .entry,
+.mobile .fieldTitle,
+.mobile .validated,
+.progress > div {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.mobile .fieldTitle,
+.progress > div {
+  justify-content: space-between;
+}
+.mobile .entry {
+  margin-top: 6px;
+  border-radius: 12px;
+}
+.mobile .entry input,
+.mobile .entry select {
+  flex: 1;
+  min-width: 0;
+}
+.mobile .tickButton {
+  border: none;
+  width: 44px;
+  min-width: 44px;
+  height: 48px;
+  min-height: 48px;
+  padding: 0;
+  background: transparent;
+}
+.mobile .done,
+.mobile .pending {
+  display: inline-grid;
+  flex: none;
+  width: 23px;
+  height: 23px;
+  border: 1.6px solid #9babc1;
+  border-radius: 50%;
+  place-items: center;
+}
+.mobile .done {
+  color: white;
+  background: #11844f;
+  border-color: #11844f;
+}
+.mobile .done svg {
+  width: 18px;
+  height: 18px;
+  stroke-width: 3;
+}
+.mobile .validated .done,
+.mobile .fieldTitle .done,
+.mobile h2 .done {
+  width: 18px;
+  height: 18px;
+  color: white;
+}
+.mobile .validated svg,
+.mobile .fieldTitle .done svg,
+.mobile h2 .done svg {
+  width: 15px;
+  height: 15px;
+}
+.mobile h2 .done {
+  margin-left: 8px;
+  vertical-align: middle;
+}
+.mobile .entry:has(.done) input,
+.mobile .entry:has(.done) select {
+  border-color: #77b795;
+  background: #fbfffc;
+}
+.mobile .progress {
+  border-block: 1px solid #dae3f1;
+  padding: 14px 0;
+  font-size: 14px;
+}
+.progress b {
+  color: #117849;
+  font-variant-numeric: tabular-nums;
+}
+.progress progress {
+  display: block;
+  width: 100%;
+  height: 6px;
+  border: none;
+  margin: 10px 0;
+  accent-color: #11844f;
+  border-radius: 8px;
+  overflow: hidden;
+}
+.progress progress::-webkit-progress-bar {
+  background: #e6edf6;
+}
+.progress progress::-webkit-progress-value {
+  background: #11844f;
+}
+.mobile .cost {
+  flex-wrap: wrap;
+}
+.mobile .cost strong {
+  font-size: 18px;
+  margin-left: auto;
+}
+.mobile .busy button {
+  margin: 10px auto 0;
+  width: 100%;
+}
+.mobile summary + img {
+  margin: 10px auto 0;
+  max-height: 55vh;
+  object-fit: contain;
+}
+.mobile .entry select {
+  font-size: 15px;
+}
+
 .mobile .aiTag {
   display: inline-block;
   margin-left: 6px;
@@ -421,21 +574,4 @@
 .mobile .reviewNote {
   color: #925700;
   font-weight: 550;
-}
-.mobile .okOff,
-.mobile .okOn {
-  margin-top: 6px;
-  padding: 8px 12px;
-  border-radius: 10px;
-  font: inherit;
-  font-size: 14px;
-  font-weight: 600;
-  border: 1px solid #b8c7e0;
-  background: #fff;
-  color: #1d4a9a;
-}
-.mobile .okOn {
-  border-color: #1f7a4d;
-  background: #e8f6ee;
-  color: #1f7a4d;
 }
