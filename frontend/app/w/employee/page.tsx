@@ -73,7 +73,7 @@ export default function EmployeePage() {
                   <td className="r">{won(r.fields.taxableSupply)}</td>
                   <td className="r">{won(r.fields.taxFree)}</td>
                   <td className="r">{won(r.fields.vat)}</td>
-                  <td className="r"><strong>{won(r.expenseAmount)}</strong></td>
+                  <td className="r ax-strong">{won(r.expenseAmount)}</td>
                   <td>{r.accountCode ? names.account[r.accountCode] ?? r.accountCode : '-'}</td>
                   <td>{r.subAccountCode ? names.account[r.subAccountCode] ?? r.subAccountCode : '-'}</td>
                   <td>{r.projectId ? names.project[r.projectId] ?? r.projectId : '-'}</td>

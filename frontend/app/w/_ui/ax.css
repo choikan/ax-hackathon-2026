@@ -21,7 +21,7 @@
 
 /* 상단 메뉴: 선택은 알약형, 밑줄 금지 */
 .ax-nav { display: flex; align-items: center; gap: 24px; padding: 16px 32px; }
-.ax-nav-brand { font-size: 18px; font-weight: 700; color: var(--text-title); letter-spacing: -0.02em; margin-right: 8px; }
+.ax-nav-brand { font-size: 18px; font-weight: 700; color: var(--brand); letter-spacing: -0.02em; margin-right: 8px; }
 .ax-nav-menu { display: flex; gap: 4px; }
 .ax-nav-item { display: inline-flex; align-items: center; height: 36px; padding: 0 16px; border-radius: 999px; font-size: 16px; font-weight: 500; color: var(--text-body); text-decoration: none; transition: background .15s; }
 .ax-nav-item:hover { background: var(--blue-100); }
@@ -76,6 +76,8 @@
 @media (max-width: 800px) { .ax-metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 .ax-metric-label { font-size: 16px; line-height: 24px; font-weight: 500; color: var(--text-muted); }
 .ax-metric-value { font-size: 30px; line-height: 36px; font-weight: 600; color: var(--text-title); font-variant-numeric: tabular-nums; margin-top: 4px; }
+.ax-metric-value.is-brand { color: var(--brand); }
+.ax-strong { color: var(--brand); font-weight: 600; }
 .ax-metric-value.is-danger { color: var(--danger-fg); }
 .ax-metric-value.is-warning { color: var(--warning-fg); }
 .ax-metric-value.is-success { color: var(--success-fg); }

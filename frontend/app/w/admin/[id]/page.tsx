@@ -102,7 +102,7 @@ function Detail() {
             <dt>계정과목</dt><dd>{[r.accountCode && (names.account[r.accountCode] ?? r.accountCode), r.subAccountCode && (names.account[r.subAccountCode] ?? r.subAccountCode)].filter(Boolean).join(' > ') || '-'}</dd>
             <dt>프로젝트</dt><dd>{r.projectId ? names.project[r.projectId] ?? r.projectId : '-'}</dd>
             <dt>동반 인원</dt><dd>{r.companionCount ? `${r.companionCount}명 (${r.companions.map((c) => ('externalName' in c ? maskName(c.externalName) : maskName(c.employeeName))).join(', ')})` : '없음'}</dd>
-            <dt>비용처리 금액</dt><dd className="ax-num"><strong>{won(r.expenseAmount)}원</strong></dd>
+            <dt>비용처리 금액</dt><dd className="ax-num ax-strong">{won(r.expenseAmount)}원</dd>
           </dl>
         </section>
 
