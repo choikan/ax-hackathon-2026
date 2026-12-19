@@ -110,7 +110,6 @@ export default function MobileReceipt() {
   // 사람 확인: AI가 채운 원래 값과, 사원이 "맞아요"를 누른 칸. 수정한 칸은 확인한 것으로 본다.
   const [aiDraft, setAiDraft] = useState<Draft | null>(null);
   const [checked, setChecked] = useState<Key[]>([]);
-  const [region, setRegion] = useState<string>();
   const fromAi = (k: Key) => !!aiDraft && aiDraft[k] !== "";
   const edited = (k: Key) => fromAi(k) && draft[k] !== aiDraft![k];
   const reviewed = (k: Key) => !fromAi(k) || edited(k) || checked.includes(k);
@@ -202,14 +201,12 @@ export default function MobileReceipt() {
         const ai = await recognize(image);
         setDraft(ai.draft);
         setAiDraft(ai.draft);
-        setRegion(ai.regionCity);
         setChecked([]);
         setUncertain(ai.uncertain);
         setAuto(true);
       } catch {
         setAuto(false);
         setAiDraft(null);
-        setRegion(undefined);
         setChecked([]);
         setDraft(empty);
         setUncertain([]);
@@ -240,7 +237,6 @@ export default function MobileReceipt() {
         subAccountCode: sub || undefined,
         projectId: project,
         companions: guests,
-        regionCity: region,
         // AI 원래 값과 사원 확인 기록. 카드 정보는 recognize()에서 이미 걸러진 값만 남는다.
         aiRaw: aiDraft
           ? {
