@@ -1,3 +1,4 @@
+import { paymentError } from '@/lib/domestic';
 import { NextResponse } from 'next/server';
 import { BUCKET, supabaseAdmin } from '@/lib/supabase';
 import { fail, serverError } from '@/lib/http';
@@ -33,14 +34,16 @@ export async function PATCH(req: Request, { params }: Ctx) {
     if (!UUID.test(id)) return fail('잘못된 영수증 번호예요.', 404);
     const body = (await req.json().catch(() => null)) as (Partial<ReceiptCreate> & { actor?: string }) | null;
     if (!body) return fail('요청 형식이 올바르지 않아요.');
+    const problem = paymentError(body);
+    if (problem) return fail(problem);
     const db = supabaseAdmin();
     const { data: before } = await load(id);
     if (!before) return fail('영수증을 찾을 수 없어요.', 404);
 
-    const patch = toDbRow({ ...body, imagePath: undefined, imageHash: undefined });
+    const patch = toDbRow({ ...body, imagePath: undefined, imageHash: undefined }, before);
     if (Object.keys(patch).length) {
       // 값이 바뀌면 다시 검증해야 하므로 확인 상태를 되돌린다
-      const { error } = await db.from('receipts').update({ ...patch, verify_status: 'unverified' }).eq('id', id);
+      const { error } = await db.from('receipts').update({ verify_status: 'unverified', ...patch }).eq('id', id);
       if (error) {
         if (error.code === '23503') return fail('계정과목 또는 세부계정 값이 목록에 없어요.');
         throw error;
@@ -72,7 +75,7 @@ export async function DELETE(_: Request, { params }: Ctx) {
     if (!before) return fail('영수증을 찾을 수 없어요.', 404);
     const { error } = await db.from('receipts').delete().eq('id', id);
     if (error) throw error;
-    await db.storage.from(BUCKET).remove([before.image_path]);
+    if (!before.image_path.startsWith('manual/')) await db.storage.from(BUCKET).remove([before.image_path]);
     await db.from('audit_logs').insert({ receipt_id: null, actor: before.employee_id, action: 'delete', before });
     return NextResponse.json({ ok: true });
   } catch (e) {
