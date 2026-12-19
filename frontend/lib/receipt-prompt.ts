@@ -56,6 +56,7 @@ export const RECEIPT_SCHEMA = {
       properties: Object.fromEntries(
         ['bizNo', 'vendor', 'paidAt', 'approvalNo', 'total', 'taxableSupply', 'taxFree', 'vat'].map((k) => [k, { type: 'number' }]),
       ),
+      required: ['bizNo', 'vendor', 'paidAt', 'approvalNo', 'total', 'taxableSupply', 'taxFree', 'vat'], // 빠지면 모바일이 흐린 값으로 표시한다
     },
   },
   required: ['fields', 'confidence'],

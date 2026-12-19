@@ -81,6 +81,7 @@ export type ApiError = { error: string };
 export type AnalyzeResponse = AiResult & {
   ok: boolean;
   message?: string;
+  reason?: string; // 실패 원인 (설정 점검용. 화면에는 message를 쓴다)
   expenseAmount: number | null; // 비용처리 금액
   regionCity: string | null; // 시 단위 지역
   checks: FieldCheck[]; // 금액 합계, 부가세, 사업자번호 검사
