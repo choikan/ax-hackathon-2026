@@ -1,4 +1,5 @@
 import 'server-only';
+import { searchPeople, type OrgPerson } from './employee-privacy';
 import type { EmployeeLookup, ProjectLookup } from './types';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
@@ -7,7 +8,7 @@ import type { EmployeeLookup, ProjectLookup } from './types';
  * 해커톤 제공 ERP API (읽기 전용). 주소·키는 서버 환경변수에만 둔다 — 브라우저로 보내지 않는다.
  *   ERP_API_URL = https://….trycloudflare.com   (임시 터널이라 바뀔 수 있음)
  *   ERP_API_KEY = 학생용 키 (X-API-Key 헤더)
- * 조직도에는 실제 직원 이름이 있으므로 DB에 저장하지 않고, 요청마다 조회만 한다.
+ * 조직도에는 실제 직원 이름이 있으므로 서버 안에서만 쓰고, 응답에는 가린 이름만 넣는다 (employee-privacy.ts).
  */
 export const erpEnabled = () => !!(process.env.ERP_API_URL && process.env.ERP_API_KEY);
 
@@ -25,19 +26,18 @@ async function erpGet(path: string, params: Record<string, string> = {}): Promis
 
 type Dept = { DeptSeq: number; DeptName: string; employees?: { EmpName: string }[]; children?: Dept[] };
 
-/** GET /org-chart → 직원 목록. 사번이 없어 '부서번호:이름'을 ID로 쓴다 (동명이인은 부서로 구분) */
+/** GET /org-chart → 직원 검색 결과. 사번이 없어 '부서번호:가린이름-코드'를 ID로 쓴다 */
 export async function erpEmployees(q: string): Promise<EmployeeLookup[]> {
   const tree: Dept[] = await erpGet('org-chart');
-  const out: EmployeeLookup[] = [];
+  const out: OrgPerson[] = [];
   const walk = (d: Dept) => {
     for (const e of d.employees ?? []) {
-      if (e?.EmpName) out.push({ employeeId: `${d.DeptSeq}:${e.EmpName}`, name: e.EmpName, dept: d.DeptName });
+      if (e?.EmpName) out.push({ deptSeq: d.DeptSeq, dept: d.DeptName ?? '', name: e.EmpName });
     }
     (d.children ?? []).forEach(walk);
   };
   (Array.isArray(tree) ? tree : []).forEach(walk);
-  const s = q.trim();
-  return (s ? out.filter((x) => x.name.includes(s) || (x.dept ?? '').includes(s)) : out).slice(0, 30);
+  return searchPeople(out, q, process.env.ERP_API_KEY!);
 }
 
 /**

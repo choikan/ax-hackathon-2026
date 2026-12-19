@@ -54,7 +54,7 @@ export function People({
       <input
         aria-label={person ? "동반 사원 검색" : "등록 사원 검색"}
         value={q}
-        placeholder="이름 또는 사번 검색"
+        placeholder="이름 또는 부서 두 글자 이상"
         autoComplete="off"
         onChange={(e) => {
           if (!sensitive(e.target.value)) reset(e.target.value);
