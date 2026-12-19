@@ -1,0 +1,186 @@
+'use client';
+import Link from 'next/link';
+import { useParams, useRouter, useSearchParams } from 'next/navigation';
+import { Suspense, useCallback, useEffect, useState } from 'react';
+import type { FieldCheck, ReceiptRow, VerifyResult } from '@/lib/types';
+import { confirmReceipts, fetchNames, fetchReceipt, fetchReceipts, fetchVerify, type Names } from '../../_lib/data';
+import { bizNoText, bucketOf, maskName, ruleChecks, won, type Bucket } from '../../_lib/format';
+import { Badge, ImageModal, LoadError } from '../../_ui/parts';
+
+const MONEY = new Set(['total', 'taxableSupply', 'taxFree', 'vat', 'expenseAmount', 'deposit', 'pointsUsed', 'cardPaid', 'couponDiscount']);
+function show(field: string, v: string | number | undefined | null) {
+  if (v === undefined || v === null || v === '') return '-';
+  if (MONEY.has(field)) return typeof v === 'number' ? won(v) : won(Number(String(v).replace(/[^0-9.-]/g, '')));
+  if (field === 'bizNo') return bizNoText(String(v));
+  return String(v);
+}
+
+/** C의 검증 결과가 아직 없을 때: 사원 입력 값만으로 표를 채운다 (AI·전표 칸은 비움) */
+function fallbackChecks(r: ReceiptRow): FieldCheck[] {
+  const f = r.fields;
+  const rows: [FieldCheck['field'], string, string | number | undefined][] = [
+    ['bizNo', '사업자번호', f.bizNo], ['paidAt', '결제일자', f.paidAt], ['total', '총 결제금액', f.total],
+    ['taxableSupply', '과세 공급가액', f.taxableSupply], ['vat', '부가세', f.vat], ['taxFree', '면세 금액', f.taxFree],
+  ];
+  return rows.map(([field, label, receipt]) => ({ field, label, receipt, status: 'ok' }));
+}
+
+function Detail() {
+  const { id } = useParams<{ id: string }>();
+  const sp = useSearchParams();
+  const router = useRouter();
+  const tab = (sp.get('tab') as Bucket) || undefined;
+  const [r, setR] = useState<ReceiptRow | null>(null);
+  const [v, setV] = useState<VerifyResult | null | undefined>(undefined);
+  const [names, setNames] = useState<Names>({ account: {}, project: {} });
+  const [error, setError] = useState('');
+  const [zoom, setZoom] = useState(false);
+  const [busy, setBusy] = useState(false);
+
+  const load = useCallback(() => {
+    setError('');
+    setR(null);
+    setV(undefined);
+    fetchReceipt(id)
+      .then((row) => { setR(row); return fetchVerify(row).then(setV); })
+      .catch((e) => setError(e.message));
+    fetchNames().then(setNames);
+  }, [id]);
+  useEffect(load, [load]);
+
+  async function confirmAndNext() {
+    if (!r) return;
+    setBusy(true);
+    try {
+      await confirmReceipts([r.id]);
+      // 다음 건: 같은 탭에서 아직 안 본 것 → 없으면 불일치·확인 필요 → 없으면 검토함
+      const list = await fetchReceipts();
+      const open = list.filter((x) => x.id !== r.id && x.verifyStatus !== 'confirmed');
+      const same = open.filter((x) => bucketOf(x.verifyStatus) === (tab ?? bucketOf(r.verifyStatus)));
+      const next = same[0] ?? open.find((x) => x.verifyStatus === 'mismatch') ?? open.find((x) => bucketOf(x.verifyStatus) === 'warn');
+      router.push(next ? `/w/admin/${next.id}?tab=${bucketOf(next.verifyStatus)}` : `/w/admin?tab=${tab ?? 'mismatch'}`);
+    } catch (e) {
+      alert((e as Error).message);
+      setBusy(false);
+    }
+  }
+
+  if (error) return <div className="ax-stack"><Link href="/w/admin" className="ax-btn ax-btn-secondary" style={{ alignSelf: 'flex-start' }}>검토함으로</Link><LoadError message={error} onRetry={load} /></div>;
+  if (!r) return <div className="ax-empty">불러오는 중</div>;
+
+  const checks = v?.checks?.length ? v.checks : fallbackChecks(r);
+  const noVoucher = !!v && v.checks.every((c) => c.voucher === undefined || c.voucher === null || c.voucher === '');
+  const rules = ruleChecks(r.fields);
+  const bad = checks.filter((c) => c.status !== 'ok').length;
+  const f = r.fields;
+
+  return (
+    <div className="ax-stack">
+      <div className="ax-section-head" style={{ marginBottom: 0, borderBottom: 0, paddingBottom: 0 }}>
+        <Link href={`/w/admin?tab=${tab ?? bucketOf(r.verifyStatus)}`} className="ax-btn ax-btn-secondary">검토함으로</Link>
+        <h1 className="ax-h1">{f.vendor ?? '거래처 없음'}</h1>
+        <Badge status={r.verifyStatus} />
+        <span className="ax-grow" />
+        {r.verifyStatus === 'confirmed' ? (
+          <span className="ax-muted">검증 확인된 영수증이에요</span>
+        ) : (
+          <button className="ax-btn ax-btn-primary" onClick={confirmAndNext} disabled={busy}>{busy ? '처리 중' : '검증 확인 후 다음 건'}</button>
+        )}
+      </div>
+
+      <div className="ax-detail">
+        <section className="ax-panel">
+          {r.imageUrl ? (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img src={r.imageUrl} alt="영수증 사진" className="ax-thumb" onClick={() => setZoom(true)} />
+          ) : (
+            <div className="ax-thumb ax-thumb-empty">{r.imagePath?.startsWith("private-receipts/") ? "원본 영수증은 비공개 보관 중입니다" : "사진 없음"}</div>
+          )}
+          <dl className="ax-kv">
+            <dt>제출자</dt><dd>{maskName(r.employeeId)}</dd>
+            <dt>지역</dt><dd>{r.regionCity ?? '-'}</dd>
+            <dt>계정과목</dt><dd>{[r.accountCode && (names.account[r.accountCode] ?? r.accountCode), r.subAccountCode && (names.account[r.subAccountCode] ?? r.subAccountCode)].filter(Boolean).join(' > ') || '-'}</dd>
+            <dt>프로젝트</dt><dd>{r.projectId ? names.project[r.projectId] ?? r.projectId : '-'}</dd>
+            <dt>동반 인원</dt><dd>{r.companionCount ? `${r.companionCount}명 (${r.companions.map((c) => ('externalName' in c ? maskName(c.externalName) : maskName(c.employeeName))).join(', ')})` : '없음'}</dd>
+            <dt>비용처리 금액</dt><dd className="ax-num ax-strong">{won(r.expenseAmount)}원</dd>
+          </dl>
+        </section>
+
+        <div className="ax-stack">
+          <section className="ax-panel">
+            <div className="ax-section-head">
+              <h2 className="ax-h2 ax-grow">ERP 전표 비교</h2>
+              {v && <span className="ax-muted">{bad ? `다른 항목 ${bad}개` : '모든 항목 일치'}</span>}
+            </div>
+            {noVoucher && <div className="ax-alert ax-alert-warning" style={{ marginBottom: 16 }}><strong>전표 없음</strong><span>일치하는 ERP 전표가 없습니다. 승인번호·결제일·금액을 확인해 주세요.</span></div>}
+            {v === null && <div className="ax-alert ax-alert-info" style={{ marginBottom: 16 }}>전표 비교 결과가 아직 없어요. 사원 입력 값과 규칙 검산만 보여 드려요.</div>}
+            <div className="ax-table-wrap" style={{ maxHeight: 'none' }}>
+              <table className="ax-table">
+                <thead><tr><th>항목</th><th className="r">사원 입력</th><th className="r">AI 판독</th><th className="r">ERP 전표</th><th>판정</th></tr></thead>
+                <tbody>
+                  {checks.flatMap((c, i) => {
+                    const tone = c.status === 'mismatch' ? 'is-danger' : c.status === 'warn' ? 'is-warning' : '';
+                    const out = [
+                      <tr key={i} className={tone}>
+                        <td>{c.label}</td>
+                        <td className="r">{show(c.field, c.receipt)}</td>
+                        <td className="r">{show(c.field, c.ai)}</td>
+                        <td className="r">{show(c.field, c.voucher)}</td>
+                        <td>
+                          <span className={`ax-badge ${c.status === 'ok' ? 'ax-badge-success' : c.status === 'warn' ? 'ax-badge-warning' : 'ax-badge-danger'}`}>
+                            {c.status === 'ok' ? '일치' : c.status === 'warn' ? '확인 필요' : '불일치'}
+                          </span>
+                        </td>
+                      </tr>,
+                    ];
+                    if (c.message && c.status !== 'ok')
+                      out.push(<tr key={`${i}m`} className={`ax-cause${c.status === 'warn' ? ' is-warning' : ''}`}><td colSpan={5}>{c.message}</td></tr>);
+                    return out;
+                  })}
+                </tbody>
+              </table>
+            </div>
+          </section>
+
+          <section className="ax-panel">
+            <div className="ax-section-head"><h2 className="ax-h2">영수증 규칙 검산</h2></div>
+            <div className="ax-table-wrap" style={{ maxHeight: 'none' }}>
+              <table className="ax-table">
+                <tbody>
+                  {rules.map((x) => (
+                    <tr key={x.label} className={x.ok === false ? 'is-warning' : ''}>
+                      <td style={{ width: 140 }}>{x.label}</td>
+                      <td className="wrap">{x.detail}</td>
+                      <td style={{ width: 120 }}>
+                        <span className={`ax-badge ${x.ok === true ? 'ax-badge-success' : x.ok === false ? 'ax-badge-warning' : 'ax-badge-neutral'}`}>{x.ok === true ? '통과' : x.ok === false ? '확인 필요' : '계산 불가'}</span>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </section>
+
+          {f.isForeign && f.items?.length ? (
+            <section className="ax-panel">
+              <div className="ax-section-head"><h2 className="ax-h2 ax-grow">품목 번역</h2><span className="ax-muted">해외 영수증 · 부가세 0, 전액 비용처리</span></div>
+              <table className="ax-table">
+                <thead><tr><th>원문</th><th>한국어</th><th className="r">금액 ({f.currency ?? ''})</th></tr></thead>
+                <tbody>{f.items.map((it, i) => <tr key={i}><td>{it.name}</td><td>{it.nameKo ?? '-'}</td><td className="r">{it.amount.toLocaleString()}</td></tr>)}</tbody>
+              </table>
+            </section>
+          ) : null}
+        </div>
+      </div>
+      {zoom && r.imageUrl && <ImageModal src={r.imageUrl} onClose={() => setZoom(false)} />}
+    </div>
+  );
+}
+
+export default function DetailPage() {
+  return (
+    <Suspense>
+      <Detail />
+    </Suspense>
+  );
+}
