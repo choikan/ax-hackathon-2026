@@ -1,6 +1,8 @@
 # AX 해커톤 2026
 
-> 한 줄 소개: (누구의) (어떤 사무 업무)를 AI로 자동화해 (무엇을 얼마나) 줄인다.
+> 한 줄 소개: 영수증을 쓰는 모든 직원과 재무팀의 **영수증 확인·ERP 전표 대조** 업무를 AI로 자동화해, 사진 한 장으로 비용 처리와 전표 검증까지 끝낸다. (세션 1 · 영수증 관리)
+>
+> 개발 명세: [`docs/spec.md`](docs/spec.md) · DB: [`backend/supabase/schema.sql`](backend/supabase/schema.sql)
 
 - 일시: 2026-12-19(토), 당일 개발·발표·심사
 - 과제: 협력 기업의 실제 사무 업무 하나를 자동화하는, 실제로 작동하는 서비스
@@ -10,22 +12,23 @@
 
 | 이름 | GitHub | 역할 | 담당 폴더 |
 |---|---|---|---|
-| | @choikan | | |
-| | | | |
-| | | | |
-| | | | |
+| 최수안 (팀장) | @choikan | A · 인프라·통합: Next.js·Supabase 세팅, DB·seed, 배포, 공통 타입, 머지·제출 | `frontend/lib`, `frontend/app/api/{upload,receipts,lookup}`, `backend/` |
+| | | B · 모바일: 촬영 → 자동 입력 → 확인 → 등록, 동반 인원·계정과목·프로젝트 선택 | `frontend/app/m` |
+| | | C · AI·검증: 추출 프롬프트, 금액·부가세·사업자번호 규칙, 전표 비교, 지역 추출 | `ai/`, `frontend/lib/{rules,compare,region}.ts`, `frontend/app/api/{analyze,verify}` |
+| | | D · 웹·발표: 첫 화면, 사원 내역·엑셀, 관리자 비교·검증 확인, 디자인, 발표자료 | `frontend/app/page.tsx`, `frontend/app/w`, `frontend/app/api/{confirm,export}`, `docs/demo.md` |
 
-역할 예시: 기획·발표 / 화면 / 서버·연동 / AI·프롬프트·데이터
+자세한 분담과 시간표는 [`docs/spec.md`](docs/spec.md) 8·9절.
 
 ## 폴더
 
 | 경로 | 내용 |
 |---|---|
-| `frontend/` | 화면 |
-| `backend/` | API, 외부 서비스 연동 |
+| `frontend/` | Next.js: 화면 + 서버 라우트 (한 번에 Vercel 배포) |
+| `backend/` | Supabase 스키마 (`backend/supabase/schema.sql`) |
 | `ai/` | 프롬프트, 에이전트, 평가용 예시 |
 | `data/` | 공개해도 되는 샘플 데이터만 |
 | `docs/plan.md` | 문제 정의, 범위, 할 일 |
+| `docs/spec.md` | 개발 명세: 타입, 검증 규칙, 화면, 역할, 시간표 |
 | `docs/demo.md` | 발표 흐름, 시연 순서 |
 
 폴더는 첫 파일을 넣을 때 만들면 됩니다.
@@ -38,11 +41,13 @@ cd ax-hackathon-2026
 cp .env.example .env   # 값은 팀 채팅 말고 각자 안전하게 공유
 ```
 
-실행 방법 (스택이 정해지면 채우기):
+스택: Next.js(TypeScript) + Supabase(Postgres·Storage) + 비전 LLM + SheetJS, 배포 Vercel
 
 ```bash
-# 설치:
-# 실행:
+# DB: Supabase SQL Editor에서 backend/supabase/schema.sql 실행
+cd frontend
+npm install
+npm run dev        # http://localhost:3000
 ```
 
 ## 협업 규칙
