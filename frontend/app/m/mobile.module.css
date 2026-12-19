@@ -1,0 +1,409 @@
+@font-face {
+  font-family: Pretendard;
+  src: url("/mobile-privacy/PretendardVariable.woff2") format("woff2");
+  font-weight: 100 900;
+  font-display: swap;
+}
+:global(html):has(.mobile),
+:global(body):has(.mobile) {
+  color-scheme: light;
+  background: #edf1f6;
+  color: #15263e;
+}
+.mobile {
+  --blue: #003b90;
+  --line: #d7e0ed;
+  background: #edf1f6;
+  color: #15263e;
+  min-height: 100dvh;
+  width: 100%;
+  font:
+    16px/1.5 Pretendard,
+    "Noto Sans KR",
+    "Noto Sans CJK KR",
+    sans-serif;
+  letter-spacing: -0.025em;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+  padding: max(14px, env(safe-area-inset-top)) 18px max(32px, env(safe-area-inset-bottom));
+  color-scheme: light;
+}
+.mobile,
+.mobile * {
+  box-sizing: border-box;
+}
+.mobile > * {
+  max-width: 480px;
+  margin: 0 auto;
+}
+.mobile header,
+.mobile header strong,
+.mobile header a,
+.mobile aside,
+.mobile .row,
+.cost,
+.mobile dl div,
+.mobile li,
+.mobile ol {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.mobile header,
+.mobile .row,
+.cost,
+.mobile dl div,
+.mobile ol {
+  justify-content: space-between;
+}
+.mobile header {
+  height: 46px;
+}
+.mobile header strong {
+  font-size: 19px;
+  letter-spacing: -0.04em;
+}
+.mobile header a {
+  font-size: 14px;
+  color: #405675;
+  font-weight: 600;
+  gap: 4px;
+}
+.mobile header span {
+  font-size: 22px;
+}
+.mobile svg:not(.art) {
+  width: 21px;
+  height: 21px;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+  fill: none;
+  flex: none;
+}
+.mobile header strong svg {
+  background: var(--blue);
+  color: white;
+  width: 32px;
+  height: 32px;
+  border-radius: 9px;
+  padding: 5px;
+}
+.mobile ol {
+  list-style: none;
+  padding: 20px 4px 23px;
+  gap: 6px;
+}
+.mobile li {
+  position: relative;
+  font-size: 14px;
+  letter-spacing: -0.04em;
+  color: #586881;
+  font-weight: 600;
+  gap: 6px;
+  white-space: nowrap;
+}
+.mobile li:not(:last-child) {
+  flex: 1;
+}
+.mobile li:not(:last-child)::after {
+  content: "";
+  height: 1px;
+  background: #cbd5e2;
+  flex: 1;
+  margin: 0 4px;
+}
+.mobile li b {
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: #dfe6ef;
+  width: 24px;
+  height: 24px;
+  font-size: 13px;
+}
+.mobile .active {
+  color: var(--blue);
+}
+.mobile .active b {
+  background: var(--blue);
+  color: white;
+}
+.card,
+.mobile form,
+.stack {
+  display: flex;
+  flex-direction: column;
+  gap: 15px;
+}
+.card {
+  padding: 22px;
+  background: rgba(255, 255, 255, 0.9);
+  border: 1px solid white;
+  border-radius: 18px;
+  box-shadow: 0 5px 20px #003b9008;
+}
+.mobile h1,
+.mobile h2,
+.mobile dl,
+.mobile p,
+.mobile dd {
+  margin: 0;
+}
+.mobile h1 {
+  font-size: 23px;
+  letter-spacing: -0.045em;
+  font-weight: 750;
+}
+.mobile h2 {
+  font-size: 18px;
+  font-weight: 700;
+}
+.mobile h2 span {
+  color: var(--blue);
+}
+.mobile p {
+  color: #576981;
+  font-size: 15px;
+  line-height: 1.65;
+}
+.center {
+  text-align: center;
+  padding: 0 0 12px;
+}
+.center p {
+  margin-top: 9px;
+}
+.art {
+  display: block;
+  width: 100%;
+  max-width: 290px;
+  height: clamp(152px, 26vh, 214px);
+  margin: 6px auto 1px;
+}
+.mobile aside {
+  font-size: 13px;
+  color: #536480;
+  justify-content: center;
+  padding-top: 19px;
+  gap: 6px;
+}
+.mobile aside svg:not(.art) {
+  width: 17px;
+  height: 17px;
+}
+.stack {
+  gap: 10px;
+}
+.mobile a {
+  text-decoration: none;
+}
+.mobile button,
+.mobile input,
+.mobile select {
+  font: inherit;
+  letter-spacing: inherit;
+  margin: 0;
+  min-width: 0;
+}
+.mobile button,
+.mobile .primary,
+.mobile .secondary {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  border-radius: 12px;
+  font-weight: 650;
+  cursor: pointer;
+  min-height: 52px;
+  padding: 0 8px;
+  transition: background-color 0.15s;
+}
+.primary {
+  color: white;
+  background: var(--blue);
+  border: 1px solid var(--blue);
+}
+.secondary,
+.option {
+  background: white;
+  color: var(--blue);
+  border: 1px solid #c9d6e7;
+}
+.mobile .secondary[aria-pressed="true"] {
+  background: #edf4ff;
+  border-color: var(--blue);
+}
+.mobile :disabled {
+  opacity: 0.52;
+  cursor: default;
+}
+.mobile button:active:not(:disabled) {
+  filter: brightness(0.93);
+}
+.mobile :focus-visible {
+  outline: 3px solid #77a5f2;
+  outline-offset: 2px;
+}
+.mobile .link {
+  border: none;
+  background: none;
+  color: var(--blue);
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+.pair {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+.canvas,
+.mobile img {
+  display: block;
+  max-width: 100%;
+  margin: auto;
+  height: auto;
+}
+.canvas {
+  touch-action: none;
+  cursor: crosshair;
+  max-height: 51dvh;
+  width: auto;
+}
+.mobile .thumb {
+  max-height: 300px;
+}
+.mobile label,
+.mobile summary {
+  font-size: 14px;
+  color: #344862;
+  font-weight: 600;
+}
+.mobile summary {
+  cursor: pointer;
+  color: var(--blue);
+  padding: 6px 0;
+}
+.mobile input:not([type="file"]):not([type="checkbox"]),
+.mobile select {
+  font-size: 16px;
+  color: #142c4a;
+  background: white;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  width: 100%;
+  min-height: 48px;
+  padding: 10px 12px;
+  font-weight: 450;
+  display: block;
+}
+.mobile label input,
+.mobile label select {
+  margin-top: 6px;
+}
+.mobile .check {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  cursor: pointer;
+}
+.mobile .check input {
+  width: 21px;
+  height: 21px;
+  margin: 0;
+  accent-color: var(--blue);
+  flex: none;
+}
+.mobile input::placeholder {
+  color: #75839b;
+}
+.mobile label .uncertain:not([type="file"]):not([type="checkbox"]) {
+  border-color: #dba121;
+  background: #fffbeb;
+}
+.mobile .flag {
+  color: #925700;
+  display: inline;
+}
+.mobile small {
+  color: #52657d;
+  font-size: 13px;
+  font-weight: 450;
+  display: block;
+  line-height: 1.55;
+}
+.mobile h2 small {
+  float: right;
+  padding-top: 4px;
+}
+.mobile hr {
+  height: 1px;
+  border: 0;
+  background: var(--line);
+  width: 100%;
+  margin: 0;
+}
+.mobile dl div {
+  padding: 10px 0;
+  font-size: 14px;
+  border-bottom: 1px solid #e7eef7;
+}
+.mobile dt {
+  color: #4e6480;
+  flex-shrink: 0;
+}
+.mobile dd {
+  font-weight: 600;
+  text-align: right;
+}
+.mobile .cost,
+.mobile dl .cost,
+.mobile .hint {
+  background: #eef5ff;
+  color: var(--blue);
+  padding: 15px;
+  border-radius: 12px;
+  font-size: 14px;
+}
+.mobile .cost {
+  font-weight: 650;
+}
+.cost strong {
+  font-size: 21px;
+  text-align: right;
+}
+.mobile .error,
+.mobile .busy {
+  position: sticky;
+  bottom: 16px;
+  padding: 15px;
+  border-radius: 12px;
+  color: white;
+  background: var(--blue);
+  margin-top: 14px;
+  text-align: center;
+}
+.mobile .error {
+  background: #a13439;
+}
+@media (max-width: 370px) {
+  .mobile {
+    padding-left: 12px;
+    padding-right: 12px;
+  }
+  .mobile li {
+    font-size: 12px;
+    gap: 4px;
+  }
+  .card {
+    padding: 16px;
+  }
+  .mobile aside {
+    font-size: 12px;
+  }
+  .mobile ol {
+    padding-inline: 0;
+  }
+}
