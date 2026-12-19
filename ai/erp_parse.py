@@ -4,6 +4,12 @@ from collections import defaultdict
 
 VAT, PAYABLE = "부가세대급금", "미지급금원화-법인카드"
 
+REQUIRED = ["전표번호", "전표행번호", "계정과목", "거래처", "거래처사업자번호", "차변금액", "대변금액",
+            "관리항목값2", "관리항목값3", "적요", "기표자", "기표자사번", "기표부서"]
+
+class ErpFormatError(ValueError):
+    """ERP 전표 엑셀이 아닌 파일. 메시지를 화면에 그대로 보여준다"""
+
 def to_date(v):
     if isinstance(v, datetime.datetime): return v.date().isoformat()
     if isinstance(v, (int, float)) and v > 40000:
@@ -13,7 +19,11 @@ def to_date(v):
 
 def parse(path, sheet_index=0):
     ws = openpyxl.load_workbook(path, data_only=True).worksheets[sheet_index]
-    rows = list(ws.iter_rows(values_only=True)); h = rows[0]
+    rows = list(ws.iter_rows(values_only=True)); h = rows[0] if rows else ()
+    missing = [c for c in REQUIRED if c not in h]
+    if len(missing) == len(REQUIRED):
+        raise ErpFormatError("ERP 전표 칸에 올린 파일이 전표 엑셀이 아닙니다. 영수증 파일을 잘못 넣지 않았는지 확인해 주세요.")
+    if missing: raise ErpFormatError("ERP 전표 엑셀에 필요한 열이 없습니다: " + ", ".join(missing))
     rec = [dict(zip(h, r)) for r in rows[1:] if r[1]]
     by_v = defaultdict(list)
     for r in rec: by_v[r["전표번호"]].append(r)
