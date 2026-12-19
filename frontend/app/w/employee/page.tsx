@@ -2,72 +2,235 @@
 import Link from 'next/link';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import type { ReceiptRow } from '@/lib/types';
-import { downloadExcel, fetchNames, fetchReceipts, isMock, type Names } from '../_lib/data';
-import { won } from '../_lib/format';
+import { deleteReceipt, downloadExcel, fetchDepts, fetchNames, fetchReceipts, personOf, updateReceipt, type Names, type ReceiptPatch } from '../_lib/data';
+import { maskName, won } from '../_lib/format';
 import { Badge, LoadError } from '../_ui/parts';
 
-// 데모: 로그인 없이 사원은 demo-employee 고정 (스펙 1절)
-const EMPLOYEE_ID = 'demo-employee';
+// 사용 내역 + 월말 취합. 로그인 없는 데모라 전체 내역을 불러와 월·부서·사원으로 골라 본다.
+// 사원 ID는 ERP 조직도 기준 '부서번호:이름' (조직도 API에 사번이 없음).
+
+const showName = (n: string) => (n === '데모 사원' ? n : maskName(n));
+
+type Group = { key: string; label: string; dept: string; count: number; total: number; expense: number };
+
+const EDIT_KEYS: { k: keyof ReceiptPatch; label: string; money?: boolean }[] = [
+  { k: 'paidAt', label: '결제일' },
+  { k: 'vendor', label: '거래처' },
+  { k: 'approvalNo', label: '승인번호' },
+  { k: 'total', label: '총 결제금액', money: true },
+  { k: 'taxableSupply', label: '과세 공급가액', money: true },
+  { k: 'taxFree', label: '면세', money: true },
+  { k: 'vat', label: '부가세', money: true },
+];
+
+function EditModal({ row, onClose, onSaved }: { row: ReceiptRow; onClose: () => void; onSaved: (r: ReceiptRow) => void }) {
+  const [form, setForm] = useState<Record<string, string>>(() =>
+    Object.fromEntries(EDIT_KEYS.map(({ k }) => [k, row.fields[k] === undefined || row.fields[k] === null ? '' : String(row.fields[k])])),
+  );
+  const [err, setErr] = useState('');
+  const [busy, setBusy] = useState(false);
+  async function save() {
+    const patch: ReceiptPatch = {};
+    for (const { k, money } of EDIT_KEYS) {
+      const v = form[k].trim();
+      if (money) {
+        if (!/^\d{1,10}$/.test(v.replace(/,/g, ''))) return setErr('금액은 숫자로 입력해 주세요.');
+        (patch as Record<string, unknown>)[k] = Number(v.replace(/,/g, ''));
+      } else (patch as Record<string, unknown>)[k] = v;
+    }
+    if (!patch.paidAt || !/^\d{4}-\d{2}-\d{2}$/.test(patch.paidAt)) return setErr('결제일을 확인해 주세요.');
+    if ((patch.taxableSupply ?? 0) + (patch.taxFree ?? 0) + (patch.vat ?? 0) !== patch.total)
+      return setErr('총 결제금액 = 과세 공급가액 + 면세 + 부가세가 되도록 맞춰 주세요.');
+    setBusy(true);
+    setErr('');
+    try {
+      const saved = await updateReceipt(row.id, patch);
+      onSaved(saved ?? { ...row, fields: { ...row.fields, ...patch }, expenseAmount: (patch.total ?? 0) - (patch.vat ?? 0), verifyStatus: 'unverified' });
+    } catch (e) {
+      setErr((e as Error).message);
+      setBusy(false);
+    }
+  }
+  return (
+    <div className="ax-backdrop" onClick={onClose}>
+      <div className="ax-modal" style={{ minWidth: 360 }} onClick={(e) => e.stopPropagation()}>
+        <div className="ax-section-head">
+          <h2 className="ax-h2 ax-grow">내역 수정</h2>
+          <button className="ax-btn ax-btn-secondary" onClick={onClose}>닫기</button>
+        </div>
+        <div className="ax-stack" style={{ gap: 10 }}>
+          {EDIT_KEYS.map(({ k, label, money }) => (
+            <label key={k} style={{ display: 'grid', gridTemplateColumns: '110px 1fr', alignItems: 'center', gap: 8 }}>
+              <span className="ax-muted">{label}</span>
+              <input
+                className="ax-input"
+                type={k === 'paidAt' ? 'date' : 'text'}
+                inputMode={money ? 'numeric' : undefined}
+                value={form[k]}
+                onChange={(e) => setForm({ ...form, [k]: e.target.value })}
+              />
+            </label>
+          ))}
+          <small className="ax-muted">수정하면 검증 상태가 &lsquo;검증 전&rsquo;으로 돌아가 관리자가 다시 확인해요.</small>
+          {err && <div className="ax-alert ax-alert-danger" role="alert">{err}</div>}
+          <button className="ax-btn ax-btn-primary" onClick={save} disabled={busy}>{busy ? '저장 중' : '저장'}</button>
+        </div>
+      </div>
+    </div>
+  );
+}
 
 export default function EmployeePage() {
   const [rows, setRows] = useState<ReceiptRow[] | null>(null);
   const [names, setNames] = useState<Names>({ account: {}, project: {} });
+  const [depts, setDepts] = useState<Record<string, string>>({});
   const [error, setError] = useState('');
   const [month, setMonth] = useState('');
+  const [dept, setDept] = useState('');
+  const [person, setPerson] = useState('');
   const [busy, setBusy] = useState(false);
+  const [editing, setEditing] = useState<ReceiptRow | null>(null);
+  const [deleting, setDeleting] = useState('');
+  const [notice, setNotice] = useState('');
 
   const load = useCallback(() => {
     setError('');
     setRows(null);
-    fetchReceipts({ employeeId: isMock() ? undefined : EMPLOYEE_ID })
+    fetchReceipts()
       .then(setRows)
       .catch((e) => setError(e.message));
     fetchNames().then(setNames);
+    fetchDepts().then(setDepts);
   }, []);
   useEffect(load, [load]);
 
-  const shown = useMemo(() => (rows ?? []).filter((r) => !month || (r.fields.paidAt ?? '').startsWith(month)), [rows, month]);
-  const sum = (k: (r: ReceiptRow) => number | null | undefined) => shown.reduce((a, r) => a + (k(r) ?? 0), 0);
+  const who = useCallback((r: ReceiptRow) => personOf(r.employeeId, depts), [depts]);
+  const inMonth = useMemo(() => (rows ?? []).filter((r) => !month || (r.fields.paidAt ?? '').startsWith(month)), [rows, month]);
+  const shown = useMemo(
+    () => inMonth.filter((r) => (!dept || who(r).dept === dept) && (!person || r.employeeId === person)),
+    [inMonth, dept, person, who],
+  );
+  const sum = (list: ReceiptRow[], k: (r: ReceiptRow) => number | null | undefined) => list.reduce((a, r) => a + (k(r) ?? 0), 0);
+
+  // 월말 취합: 선택한 월 기준 부서별·개인별 건수와 합계
+  const groups = useMemo(() => {
+    const byDept = new Map<string, Group>();
+    const byPerson = new Map<string, Group>();
+    for (const r of inMonth) {
+      const p = who(r);
+      const d = byDept.get(p.dept) ?? { key: p.dept, label: p.dept, dept: p.dept, count: 0, total: 0, expense: 0 };
+      const e = byPerson.get(r.employeeId) ?? { key: r.employeeId, label: showName(p.name), dept: p.dept, count: 0, total: 0, expense: 0 };
+      for (const g of [d, e]) {
+        g.count += 1;
+        g.total += r.fields.total ?? 0;
+        g.expense += r.expenseAmount ?? 0;
+      }
+      byDept.set(p.dept, d);
+      byPerson.set(r.employeeId, e);
+    }
+    const sort = (m: Map<string, Group>) => [...m.values()].sort((a, b) => b.expense - a.expense);
+    return { depts: sort(byDept), people: sort(byPerson).filter((g) => !dept || g.dept === dept) };
+  }, [inMonth, who, dept]);
 
   async function onExport() {
     setBusy(true);
     try {
-      await downloadExcel({ employeeId: EMPLOYEE_ID, month }, shown, names);
+      const label = [month || '전체', dept, person ? showName(who(shown[0]).name) : ''].filter(Boolean).join('_').replace(/[^\w가-힣*-]/g, '');
+      await downloadExcel({ label }, shown, names);
     } catch (e) {
-      alert((e as Error).message);
+      setNotice((e as Error).message);
     } finally {
       setBusy(false);
     }
   }
 
+  async function onDelete(r: ReceiptRow) {
+    if (deleting !== r.id) {
+      setDeleting(r.id);
+      setNotice('한 번 더 누르면 삭제돼요. 사진도 함께 지워져요.');
+      return;
+    }
+    try {
+      await deleteReceipt(r.id);
+      setRows((rows ?? []).filter((x) => x.id !== r.id));
+      setNotice('삭제했어요.');
+    } catch (e) {
+      setNotice((e as Error).message);
+    } finally {
+      setDeleting('');
+    }
+  }
+
+  const pick = (kind: 'dept' | 'person', key: string) => {
+    if (kind === 'dept') {
+      setDept(dept === key ? '' : key);
+      setPerson('');
+    } else setPerson(person === key ? '' : key);
+  };
+
   return (
     <div className="ax-stack">
       <div className="ax-section-head" style={{ borderBottom: 0, paddingBottom: 0, marginBottom: 0 }}>
-        <h1 className="ax-h1 ax-grow">내 사용 내역</h1>
+        <h1 className="ax-h1 ax-grow">사용 내역 · 월말 취합</h1>
+        <input type="month" className="ax-input" value={month} onChange={(e) => setMonth(e.target.value)} aria-label="월 선택" />
         <Link href="/m/new" className="ax-btn ax-btn-primary">영수증 등록</Link>
       </div>
       {error && <LoadError message={error} onRetry={load} />}
+
+      <div className="ax-metrics" style={{ gridTemplateColumns: 'repeat(2, minmax(0, 1fr))' }}>
+        <section className="ax-panel">
+          <div className="ax-section-head"><h2 className="ax-h2 ax-grow">부서별</h2><span className="ax-muted">눌러서 고르기</span></div>
+          <table className="ax-table">
+            <thead><tr><th>부서</th><th className="r">건수</th><th className="r">총 결제금액</th><th className="r">비용처리 합계</th></tr></thead>
+            <tbody>
+              {groups.depts.map((g) => (
+                <tr key={g.key} onClick={() => pick('dept', g.key)} style={{ cursor: 'pointer', fontWeight: dept === g.key ? 700 : undefined }} aria-selected={dept === g.key}>
+                  <td>{dept === g.key ? '✓ ' : ''}{g.label}</td><td className="r">{g.count}</td><td className="r">{won(g.total)}</td><td className="r">{won(g.expense)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          {rows && !groups.depts.length && <div className="ax-empty">이 달의 내역이 없습니다</div>}
+        </section>
+        <section className="ax-panel">
+          <div className="ax-section-head"><h2 className="ax-h2 ax-grow">개인별{dept ? ` · ${dept}` : ''}</h2></div>
+          <table className="ax-table">
+            <thead><tr><th>사원</th><th>부서</th><th className="r">건수</th><th className="r">비용처리 합계</th></tr></thead>
+            <tbody>
+              {groups.people.map((g) => (
+                <tr key={g.key} onClick={() => pick('person', g.key)} style={{ cursor: 'pointer', fontWeight: person === g.key ? 700 : undefined }} aria-selected={person === g.key}>
+                  <td>{person === g.key ? '✓ ' : ''}{g.label}</td><td>{g.dept}</td><td className="r">{g.count}</td><td className="r">{won(g.expense)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </section>
+      </div>
+
       <section className="ax-panel">
         <div className="ax-section-head">
           <h2 className="ax-h2">{shown.length}건</h2>
-          <span className="ax-muted ax-num">비용처리 합계 {won(sum((r) => r.expenseAmount))}원</span>
+          <span className="ax-muted ax-num">총 결제금액 {won(sum(shown, (r) => r.fields.total))}원 · 비용처리 합계 {won(sum(shown, (r) => r.expenseAmount))}원</span>
           <span className="ax-grow" />
-          <input type="month" className="ax-input" value={month} onChange={(e) => setMonth(e.target.value)} aria-label="월 선택" />
-          <button className="ax-btn ax-btn-secondary" onClick={onExport} disabled={busy || !shown.length}>{busy ? '만드는 중' : '엑셀 내보내기'}</button>
+          {(dept || person) && <button className="ax-btn ax-btn-secondary" onClick={() => { setDept(''); setPerson(''); }}>선택 해제</button>}
+          <button className="ax-btn ax-btn-primary" onClick={onExport} disabled={busy || !shown.length}>{busy ? '만드는 중' : 'ERP 입력목록 엑셀 내보내기'}</button>
         </div>
+        {notice && <div className="ax-alert ax-alert-info" role="status">{notice}</div>}
         <div className="ax-table-wrap">
           <table className="ax-table">
             <thead>
               <tr>
-                <th>결제일</th><th>거래처</th>
+                <th>결제일</th><th>사원</th><th>부서</th><th>거래처</th>
                 <th className="r">총 결제금액</th><th className="r">과세 공급가액</th><th className="r">면세</th><th className="r">부가세</th><th className="r">비용처리 금액</th>
-                <th>계정과목</th><th>세부계정</th><th>프로젝트</th><th className="r">동반 인원</th><th>상태</th>
+                <th>계정과목</th><th>세부계정</th><th>프로젝트</th><th>지역</th><th className="r">동반</th><th>상태</th><th />
               </tr>
             </thead>
             <tbody>
               {shown.map((r) => (
                 <tr key={r.id}>
                   <td className="ax-num">{r.fields.paidAt ?? '-'}</td>
+                  <td>{showName(who(r).name)}</td>
+                  <td>{who(r).dept}</td>
                   <td>{r.fields.vendor ?? '-'}</td>
                   <td className="r">{won(r.fields.total)}</td>
                   <td className="r">{won(r.fields.taxableSupply)}</td>
@@ -77,8 +240,13 @@ export default function EmployeePage() {
                   <td>{r.accountCode ? names.account[r.accountCode] ?? r.accountCode : '-'}</td>
                   <td>{r.subAccountCode ? names.account[r.subAccountCode] ?? r.subAccountCode : '-'}</td>
                   <td>{r.projectId ? names.project[r.projectId] ?? r.projectId : '-'}</td>
+                  <td>{r.regionCity ?? '-'}</td>
                   <td className="r">{r.companionCount ? `${r.companionCount}명` : '-'}</td>
                   <td><Badge status={r.verifyStatus} /></td>
+                  <td style={{ whiteSpace: 'nowrap' }}>
+                    <button className="ax-btn ax-btn-secondary" onClick={() => setEditing(r)}>수정</button>{' '}
+                    <button className="ax-btn ax-btn-secondary" onClick={() => onDelete(r)}>{deleting === r.id ? '삭제 확인' : '삭제'}</button>
+                  </td>
                 </tr>
               ))}
             </tbody>
@@ -87,6 +255,17 @@ export default function EmployeePage() {
           {!rows && !error && <div className="ax-empty">불러오는 중</div>}
         </div>
       </section>
+      {editing && (
+        <EditModal
+          row={editing}
+          onClose={() => setEditing(null)}
+          onSaved={(saved) => {
+            setRows((rows ?? []).map((x) => (x.id === saved.id ? saved : x)));
+            setEditing(null);
+            setNotice('수정했어요. 관리자가 다시 검증해요.');
+          }}
+        />
+      )}
     </div>
   );
 }

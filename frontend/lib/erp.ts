@@ -53,3 +53,15 @@ export async function erpProjects(q: string): Promise<ProjectLookup[]> {
     .sort((a, b) => Number(a.ISComplete === '1') - Number(b.ISComplete === '1'))
     .map((p) => ({ projectId: String(p.PJTNo), name: `${p.PJTName} (${p.PJTNo})` }));
 }
+
+/** GET /org-chart → 부서번호 → 부서명 (사원 ID '부서번호:이름'에서 부서를 찾을 때) */
+export async function erpDepts(): Promise<Record<string, string>> {
+  const tree: Dept[] = await erpGet('org-chart');
+  const out: Record<string, string> = {};
+  const walk = (d: Dept) => {
+    out[String(d.DeptSeq)] = d.DeptName;
+    (d.children ?? []).forEach(walk);
+  };
+  (Array.isArray(tree) ? tree : []).forEach(walk);
+  return out;
+}

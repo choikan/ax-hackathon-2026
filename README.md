@@ -73,6 +73,8 @@ npm run dev        # http://localhost:3000
 | `GET/PATCH/DELETE /api/receipts/:id` | 조회 / 수정(값이 바뀌면 검증 상태 초기화) / 삭제(사진 포함) |
 | `GET /api/accounts` | 계정과목 > 세부계정 2단 목록 |
 | `GET /api/lookup/employees?q=` · `/api/lookup/projects?q=` | 해커톤 ERP API(`ERP_API_URL`·`ERP_API_KEY`)의 조직도·프로젝트 검색을 서버에서 조회. 직원은 사번이 없어 `부서번호:이름`이 ID. 설정이 없거나 실패하면 `mock: true` 임시 목록 |
+| `GET /api/lookup/depts` | ERP 조직도의 부서번호 → 부서명 (월말 부서별 합계용) |
+| `GET/POST /api/export` | 재무팀 '모바일앱입력목록' 양식 열 그대로의 엑셀 + '월말 합계' 시트(개인별·부서별 건수·합계). POST는 화면에 보이는 행 그대로 |
 | `GET /api/health` | DB 테이블 행 수·버킷 확인 |
 | `GET /api/verify/:id` | 사원 입력 · AI 판독(`ai_raw`) · ERP 전표 대조 → `VerifyResult`(+`voucherNo`). `validation_results`에 저장하고 `verify_status`를 match/warn/mismatch로 바꿈 (검증 확인된 건은 유지). 판정 기준은 `ai/match.py`와 같음: 금액 1원 차이도 불일치, 거래처·사업자번호 차이는 참고 |
 
