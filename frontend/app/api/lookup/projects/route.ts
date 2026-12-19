@@ -1,0 +1,30 @@
+import { NextResponse } from 'next/server';
+import { proxyList } from '@/lib/lookup';
+import type { ProjectLookup } from '@/lib/types';
+
+export const runtime = 'nodejs';
+
+// 임시 데이터(가상 프로젝트). 제공 API가 연결되면 쓰지 않는다.
+const MOCK: ProjectLookup[] = [
+  { projectId: 'P-DEMO-01', name: '[임시] A사 검사기 셋업' },
+  { projectId: 'P-DEMO-02', name: '[임시] B사 외관검사기 AS' },
+  { projectId: 'P-DEMO-03', name: '[임시] 사내 공통' },
+];
+
+/** GET /api/lookup/projects?q=검색어 → { items: ProjectLookup[], mock } */
+export async function GET(req: Request) {
+  const q = (new URL(req.url).searchParams.get('q') ?? '').trim();
+  const out = await proxyList<ProjectLookup>({
+    url: process.env.PROJECT_API_URL,
+    q,
+    mock: MOCK,
+    match: (x, s) => x.name.includes(s) || x.projectId.includes(s),
+    pick: (x) => {
+      const id = x.projectId ?? x.project_id ?? x.code ?? x.id;
+      const name = x.name ?? x.projectName ?? x.project_name;
+      if (id === undefined || !name) return null;
+      return { projectId: String(id), name: String(name) };
+    },
+  });
+  return NextResponse.json(out);
+}

@@ -50,6 +50,22 @@ npm install
 npm run dev        # http://localhost:3000
 ```
 
+- 환경변수: 루트 `.env` 또는 `frontend/.env.local`에 `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`(secret 키). 로컬에선 루트 `.env`도 자동으로 읽는다.
+- 연결 확인: http://localhost:3000/api/health
+- seed: `npm run seed -- <전표.xlsx> --dry` (집계만) / `--accounts-only` (계정과목만) / 옵션 없음 (계정과목 + ERP 전표). 실데이터 적재는 운영진 승인 후.
+
+### API (A 제공, 타입은 `frontend/lib/types.ts`)
+
+| 메서드 · 경로 | 하는 일 |
+|---|---|
+| `POST /api/upload` (form `file`) | 사진 → 비공개 버킷, `{ path, hash, url, duplicate, existingReceiptId }` |
+| `GET /api/receipts?employeeId=&month=YYYY-MM&status=` | 목록 (`ReceiptRow[]`, 사진은 10분 서명 URL) |
+| `POST /api/receipts` (`ReceiptCreate`) | 등록 + 동반 인원 + 변경 이력 |
+| `GET/PATCH/DELETE /api/receipts/:id` | 조회 / 수정(값이 바뀌면 검증 상태 초기화) / 삭제(사진 포함) |
+| `GET /api/accounts` | 계정과목 > 세부계정 2단 목록 |
+| `GET /api/lookup/employees?q=` · `/api/lookup/projects?q=` | 제공 API 프록시. URL이 없으면 `mock: true` 임시 목록 |
+| `GET /api/health` | DB 테이블 행 수·버킷 확인 |
+
 ## 협업 규칙
 
 1. `main`은 항상 시연 가능한 상태로 둔다.
