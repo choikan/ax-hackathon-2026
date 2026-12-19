@@ -86,6 +86,20 @@ npm run dev        # http://localhost:3000
 
 사내 LLM은 GPU 1장이라 개발 중에는 쓰지 않고 최종 시연 때만 쓴다.
 
+### 전표 검증 화면 (`/w/verify`)
+
+ERP 전표 엑셀 1개와 영수증 원본(PDF, PPTX, XLSX) 여러 개를 올려 한 번에 검증한다. 실제 영수증을 외부에 올리지 않도록 검증 엔진은 노트북에서 실행한다.
+
+```bash
+# 터미널 1: 검증 엔진 (루트 .env에 VLM_PROVIDER와 키 필요)
+cd ai && uvicorn api:app --port 8000
+# 터미널 2: 웹
+cd frontend && npm run dev     # http://localhost:3000/w/verify
+```
+
+- 엔진 주소를 바꾸려면 `frontend/.env.local`에 `NEXT_PUBLIC_VERIFY_API_URL`을 넣는다
+- 엔진이 꺼져 있으면(배포 주소 포함) 안내와 지어낸 예시 결과를 보여준다
+
 ## 협업 규칙
 
 1. `main`은 항상 시연 가능한 상태로 둔다.
