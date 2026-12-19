@@ -130,7 +130,7 @@ function Detail() {
           <span className="ax-muted">검증 확인된 영수증이에요</span>
         ) : (
           <>
-            <span className="ax-muted" style={{ fontSize: 13 }}>Enter 확인 · Z 확대 · Esc 목록</span>
+            <span className="ax-muted ax-hint ax-kbd-hint">Enter 확인 · Z 확대 · Esc 목록</span>
             <button className="ax-btn ax-btn-primary" onClick={confirmAndNext} disabled={busy}>{busy ? '처리 중' : '검증 확인 후 다음 건'}</button>
           </>
         )}
@@ -167,20 +167,20 @@ function Detail() {
               AI 판독 출처: {r.aiSource === 'web' ? '서버 AI가 사진을 직접 읽은 값' : r.aiSource === 'mobile' ? '휴대폰 자동 입력 값 (사원이 칸마다 확인함)' : '없음'}
             </p>}
             {readMsg && <div className="ax-alert ax-alert-warning" style={{ marginBottom: 16 }}>{readMsg}</div>}
-            {noVoucher && <div className="ax-alert ax-alert-warning" style={{ marginBottom: 16 }}><strong>전표 없음</strong><span>일치하는 ERP 전표가 없습니다. 승인번호·결제일·금액을 확인해 주세요.</span></div>}
-            {v === null && <div className="ax-alert ax-alert-info" style={{ marginBottom: 16 }}>전표 비교 결과가 아직 없어요. 사원 입력 값과 규칙 검산만 보여 드려요.</div>}
+            {noVoucher && <div className="ax-alert ax-alert-warning" style={{ marginBottom: 16 }}><strong>전표 없음</strong><span>일치하는 ERP 전표가 없습니다</span></div>}
+            {v === null && <div className="ax-alert ax-alert-info" style={{ marginBottom: 16 }}>전표 비교 결과 없음</div>}
             <div className="ax-table-wrap" style={{ maxHeight: 'none' }}>
-              <table className="ax-table">
-                <thead><tr><th>항목</th><th className="r">사원 입력</th><th className="r">AI 판독</th><th className="r">ERP 전표</th><th>판정</th></tr></thead>
+              <table className="ax-table is-small">
+                <thead><tr><th>항목</th><th>사원 입력</th><th>AI 판독</th><th>ERP 전표</th><th>판정</th></tr></thead>
                 <tbody>
                   {visible.flatMap((c, i) => {
                     const tone = c.status === 'mismatch' ? 'is-danger' : c.status === 'warn' ? 'is-warning' : '';
                     const out = [
                       <tr key={i} className={tone}>
                         <td>{c.label}</td>
-                        <td className="r">{show(c.field, c.receipt)}</td>
-                        <td className="r">{show(c.field, c.ai)}</td>
-                        <td className="r">{show(c.field, c.voucher)}</td>
+                        <td className={MONEY.has(c.field) ? 'r' : 'ax-num'}>{show(c.field, c.receipt)}</td>
+                        <td className={MONEY.has(c.field) ? 'r' : 'ax-num'}>{show(c.field, c.ai)}</td>
+                        <td className={MONEY.has(c.field) ? 'r' : 'ax-num'}>{show(c.field, c.voucher)}</td>
                         <td>
                           <span className={`ax-badge ${c.status === 'ok' ? 'ax-badge-success' : c.status === 'warn' ? 'ax-badge-warning' : 'ax-badge-danger'}`}>
                             {c.status === 'ok' ? '일치' : c.status === 'warn' ? '확인 필요' : '불일치'}
@@ -205,7 +205,7 @@ function Detail() {
           <section className="ax-panel">
             <div className="ax-section-head"><h2 className="ax-h2">영수증 규칙 검산</h2></div>
             <div className="ax-table-wrap" style={{ maxHeight: 'none' }}>
-              <table className="ax-table">
+              <table className="ax-table is-small">
                 <tbody>
                   {rules.map((x) => (
                     <tr key={x.label} className={x.ok === false ? 'is-warning' : ''}>
@@ -223,11 +223,11 @@ function Detail() {
 
           {f.isForeign && f.items?.length ? (
             <section className="ax-panel">
-              <div className="ax-section-head"><h2 className="ax-h2 ax-grow">품목 번역</h2><span className="ax-muted">해외 영수증 · 부가세 0, 전액 비용처리</span></div>
-              <table className="ax-table">
+              <div className="ax-section-head"><h2 className="ax-h2 ax-grow">품목 번역</h2><span className="ax-badge ax-badge-neutral">해외 · 부가세 0</span></div>
+              <div className="ax-table-wrap"><table className="ax-table is-small">
                 <thead><tr><th>원문</th><th>한국어</th><th className="r">금액 ({f.currency ?? ''})</th></tr></thead>
                 <tbody>{f.items.map((it, i) => <tr key={i}><td>{it.name}</td><td>{it.nameKo ?? '-'}</td><td className="r">{it.amount.toLocaleString()}</td></tr>)}</tbody>
-              </table>
+              </table></div>
             </section>
           ) : null}
         </div>
