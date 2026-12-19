@@ -7,6 +7,10 @@ from fastapi.responses import FileResponse
 
 HERE = os.path.dirname(os.path.abspath(__file__)); ROOT = os.path.dirname(HERE)
 sys.path.insert(0, HERE)
+try:  # VERIFY_ALLOWED_ORIGINS 등 루트 .env 값을 ORIGINS 계산 전에 읽는다
+    from dotenv import load_dotenv; load_dotenv(os.path.join(ROOT, ".env"))
+except ImportError:
+    pass
 from pipeline import run, OUT  # noqa: E402
 from erp_parse import ErpFormatError  # noqa: E402
 
