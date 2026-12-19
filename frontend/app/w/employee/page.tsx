@@ -225,33 +225,37 @@ export default function EmployeePage() {
       </div>
       {error && <LoadError message={error} onRetry={load} />}
 
-      <div className="ax-metrics" style={{ gridTemplateColumns: 'repeat(2, minmax(0, 1fr))' }}>
+      <div className="ax-split">
         <section className="ax-panel">
           <div className="ax-section-head"><h2 className="ax-h2 ax-grow">부서별</h2></div>
-          <table className="ax-table is-small">
-            <thead><tr><th>부서</th><th className="r">건수</th><th className="r">총 결제금액</th><th className="r">비용처리 합계</th></tr></thead>
-            <tbody>
-              {groups.depts.map((g) => (
-                <tr key={g.key} onClick={() => pick('dept', g.key)} className={`is-link${dept === g.key ? ' is-selected' : ''}`} aria-selected={dept === g.key}>
-                  <td>{g.label}</td><td className="r">{g.count}</td><td className="r">{won(g.total)}</td><td className="r">{won(g.expense)}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+          <div className="ax-table-wrap">
+            <table className="ax-table is-small">
+              <thead><tr><th>부서</th><th className="r">건수</th><th className="r">총 결제금액</th><th className="r">비용처리 합계</th></tr></thead>
+              <tbody>
+                {groups.depts.map((g) => (
+                  <tr key={g.key} onClick={() => pick('dept', g.key)} className={`is-link${dept === g.key ? ' is-selected' : ''}`} aria-selected={dept === g.key}>
+                    <td>{g.label}</td><td className="r">{g.count}</td><td className="r">{won(g.total)}</td><td className="r">{won(g.expense)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
           {rows && !groups.depts.length && <div className="ax-empty">이 달의 내역이 없습니다</div>}
         </section>
         <section className="ax-panel">
           <div className="ax-section-head"><h2 className="ax-h2 ax-grow">개인별{dept ? ` · ${dept}` : ''}</h2></div>
-          <table className="ax-table is-small">
-            <thead><tr><th>사원</th><th>부서</th><th className="r">건수</th><th className="r">비용처리 합계</th></tr></thead>
-            <tbody>
-              {groups.people.map((g) => (
-                <tr key={g.key} onClick={() => pick('person', g.key)} className={`is-link${person === g.key ? ' is-selected' : ''}`} aria-selected={person === g.key}>
-                  <td>{g.label}</td><td>{g.dept}</td><td className="r">{g.count}</td><td className="r">{won(g.expense)}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+          <div className="ax-table-wrap">
+            <table className="ax-table is-small">
+              <thead><tr><th>사원</th><th>부서</th><th className="r">건수</th><th className="r">비용처리 합계</th></tr></thead>
+              <tbody>
+                {groups.people.map((g) => (
+                  <tr key={g.key} onClick={() => pick('person', g.key)} className={`is-link${person === g.key ? ' is-selected' : ''}`} aria-selected={person === g.key}>
+                    <td>{g.label}</td><td>{g.dept}</td><td className="r">{g.count}</td><td className="r">{won(g.expense)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
         </section>
       </div>
 
