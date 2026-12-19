@@ -79,7 +79,8 @@ export async function visionJson<T = unknown>(input: VisionJsonInput): Promise<T
   } else {
     const body: Record<string, unknown> = {
       model: c.model,
-      max_tokens: input.maxTokens ?? 2000,
+      // OpenAI 최신 모델은 max_tokens를 받지 않는다. 생각 과정도 이 한도에 포함되므로 넉넉히 준다
+      ...(c.isLocal ? { max_tokens: input.maxTokens ?? 2000 } : { max_completion_tokens: input.maxTokens ?? 6000 }),
       messages: [
         {
           role: 'user',
