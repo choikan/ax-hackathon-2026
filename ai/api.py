@@ -11,7 +11,11 @@ from pipeline import run, OUT  # noqa: E402
 from erp_parse import ErpFormatError  # noqa: E402
 
 app = FastAPI(title="영수증 검증 API")
-app.add_middleware(CORSMiddleware, allow_origins=["*"], allow_methods=["*"], allow_headers=["*"])
+# 브라우저에서 이 엔진을 부를 수 있는 주소. 다른 사이트에서는 못 부른다. 더 필요하면 VERIFY_ALLOWED_ORIGINS(쉼표 구분)
+ORIGINS = ["https://ax-hackathon-2026.vercel.app", "http://localhost:3000", "http://127.0.0.1:3000"] + \
+    [o.strip() for o in (os.getenv("VERIFY_ALLOWED_ORIGINS") or "").split(",") if o.strip()]
+app.add_middleware(CORSMiddleware, allow_origins=ORIGINS, allow_methods=["GET", "POST"], allow_headers=["*"])
+MAX_RECEIPTS = 60
 UPLOAD = os.path.join(ROOT, "data", "private", "uploads"); os.makedirs(UPLOAD, exist_ok=True)
 OK_EXT = {".pdf", ".pptx", ".xlsx"}
 
@@ -33,6 +37,7 @@ def verify(erp: UploadFile = File(...), receipts: list[UploadFile] = File(...)):
     job = os.path.join(UPLOAD, uuid.uuid4().hex[:8]); os.makedirs(job)
     erp_path = _save(erp, job)
     if not erp_path.endswith(".xlsx"): raise HTTPException(400, "ERP 전표는 엑셀(.xlsx) 파일이어야 합니다")
+    if len(receipts) > MAX_RECEIPTS: raise HTTPException(400, f"영수증 파일은 한 번에 {MAX_RECEIPTS}개까지 올릴 수 있습니다")
     files = [_save(f, job) for f in receipts]
     try:
         result = run(erp_path, files, use_vlm=not os.getenv("NO_VLM"))
