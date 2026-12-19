@@ -85,7 +85,7 @@ function Detail({ row, onZoom }: { row: Row; onZoom: (src: string) => void }) {
           <dt>영수증 위치</dt><dd>{r?.loc ?? '-'}</dd>
           <dt>비용행</dt><dd className="ax-num">{t?.cost_row ?? '-'}</dd>
           <dt>부가세행</dt><dd className="ax-num">{t?.vat_row ?? '없음'}</dd>
-          {r?.tax_free ? <><dt>면세 금액</dt><dd className="ax-num">{won(r.tax_free)}원</dd></> : null}
+          {r && <><dt>면세 금액</dt><dd className="ax-num">{r.tax_free == null ? '판독 불가' : won(r.tax_free) + '원'}</dd></>}
           {r?.bag_fee ? <><dt>봉투값 등</dt><dd className="ax-num">{won(r.bag_fee)}원</dd></> : null}
         </dl>
       </section>
@@ -141,6 +141,7 @@ function Detail({ row, onZoom }: { row: Row; onZoom: (src: string) => void }) {
 }
 
 export default function VerifyPage() {
+  const [demoMode, setDemoMode] = useState<boolean | null>(null);
   const [online, setOnline] = useState<boolean | null>(null);
   const [erp, setErp] = useState<File | null>(null);
   const [receipts, setReceipts] = useState<File[]>([]);
@@ -163,9 +164,13 @@ export default function VerifyPage() {
 
   const check = () => { setOnline(null); engineHealth().then(setOnline); };
   useEffect(() => {
-    check();
-    if (isMock()) show(SAMPLE, true);
-    return () => abort.current?.abort();
+    let live = true;
+    fetch('/api/mode', {cache: 'no-store'}).then(r => r.ok ? r.json() : null).then(mode => {
+      if (!live) return;
+      if (mode?.mode === 'private') { setDemoMode(false); check(); if (isMock()) show(SAMPLE, true); }
+      else { setDemoMode(true); setOnline(false); show(SAMPLE, true); }
+    }).catch(() => { if (live) { setDemoMode(true); setOnline(false); show(SAMPLE, true); } });
+    return () => { live = false; abort.current?.abort(); };
   }, []);
   useEffect(() => {
     if (!busy) return;
@@ -186,7 +191,7 @@ export default function VerifyPage() {
   }
 
   async function start() {
-    if (!erp || !receipts.length) return;
+    if (demoMode !== false || !erp || !receipts.length) return;
     const c = new AbortController();
     abort.current = c;
     setBusy(true); setSeconds(0); setError(''); setResult(null); setSample(false);
@@ -216,6 +221,30 @@ export default function VerifyPage() {
   const warnings = (result?.vouchers ?? []).filter((v) => v.items.length > 0).flatMap((v) => (v.warnings ?? []).map((w) => `${v.voucher ?? '번호 없음'}: ${w}`));
   const noFile = (result?.vouchers ?? []).filter((v) => v.items.length === 0).map((v) => v.voucher);
 
+  async function downloadReview() {
+    try {
+      const XLSX = await import('xlsx');
+      const wb = XLSX.utils.book_new();
+      const changes = rows.flatMap((r) => r.status === '불일치' ? r.recommend.map((x) => ({
+        전표번호: r.voucher ?? '', 전표행번호: x.row, 수정항목: x.col, 기존값: x.from, 권장값: x.to,
+        근거: x.text, 영수증파일: r.receipt_data?.source ?? '', 영수증위치: r.receipt_data?.loc ?? '',
+      })) : []);
+      const review = rows.filter((r) => r.status !== '일치').map((r) => ({
+        판정: r.status, 전표번호: r.voucher ?? '', 전표행번호: rowNo(r) ?? '',
+        사유: reasonOf(r), 영수증파일: r.receipt_data?.source ?? '', 영수증위치: r.receipt_data?.loc ?? '',
+      }));
+      XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(changes, {
+        header: ['전표번호', '전표행번호', '수정항목', '기존값', '권장값', '근거', '영수증파일', '영수증위치'],
+      }), '수정 권장값');
+      XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(review, {
+        header: ['판정', '전표번호', '전표행번호', '사유', '영수증파일', '영수증위치'],
+      }), '확인 대상');
+      XLSX.writeFile(wb, sample ? '가상예시_전표검토목록.xlsx' : '전표검토목록.xlsx');
+    } catch {
+      setError('검토 목록을 내보내지 못했어요. 다시 시도해 주세요.');
+    }
+  }
+
   function pick(key: string) {
     setPicked(key);
     requestAnimationFrame(() => document.getElementById('detail')?.scrollIntoView({ behavior: 'smooth', block: 'start' }));
@@ -233,9 +262,10 @@ export default function VerifyPage() {
           </span>
           <span className="ax-grow" />
           {busy && <button className="ax-btn ax-btn-secondary" onClick={() => abort.current?.abort()}>취소</button>}
-          <button className="ax-btn ax-btn-primary" onClick={start} disabled={busy || !erp || !receipts.length}>{busy ? `검증 중 ${seconds}초` : '검증 시작'}</button>
+          <button className="ax-btn ax-btn-primary" onClick={start} disabled={busy || demoMode !== false || !erp || !receipts.length}>{busy ? `검증 중 ${seconds}초` : '검증 시작'}</button>
         </div>
-        {online === false && (
+        {demoMode === true && <div className="ax-alert ax-alert-warning">공개 체험 환경입니다. 가상 검증 결과를 이용하세요. 실제 원본 파일은 사내 PC에서만 검증할 수 있습니다.</div>}
+        {demoMode === false && online === false && (
           <div className="ax-alert ax-alert-info" style={{ marginBottom: 16 }}>
             <span>검증 서버(재무팀 PC)가 꺼져 있어요</span>
             <span style={{ flex: 1 }} />
@@ -246,11 +276,11 @@ export default function VerifyPage() {
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: 16 }}>
           <label>
             <div className="ax-label">ERP 전표 엑셀 (1개)</div>
-            <input className="ax-input" style={{ width: '100%', paddingTop: 7 }} type="file" accept=".xlsx" disabled={busy} onChange={(e) => setErp(e.target.files?.[0] ?? null)} />
+            <input className="ax-input" style={{ width: '100%', paddingTop: 7 }} type="file" accept=".xlsx" disabled={busy || demoMode !== false} onChange={(e) => setErp(e.target.files?.[0] ?? null)} />
           </label>
           <label>
             <div className="ax-label">영수증 원본 (파일명에 [전표번호], 여러 개)</div>
-            <input className="ax-input" style={{ width: '100%', paddingTop: 7 }} type="file" accept=".pdf,.pptx,.xlsx" multiple disabled={busy} onChange={(e) => chooseReceipts(e.target.files)} />
+            <input className="ax-input" style={{ width: '100%', paddingTop: 7 }} type="file" accept=".pdf,.pptx,.xlsx" multiple disabled={busy || demoMode !== false} onChange={(e) => chooseReceipts(e.target.files)} />
           </label>
         </div>
         {pairing && !busy && (
@@ -273,6 +303,12 @@ export default function VerifyPage() {
 
       {result && (
         <>
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, alignItems: 'center' }}>
+            <button className="ax-btn ax-btn-secondary" type="button" onClick={downloadReview}>
+              {sample ? '가상 예시 검토 목록 내려받기' : '수정 권장·확인 대상 엑셀 내려받기'}
+            </button>
+            <span className="ax-muted">ERP에는 자동 반영하지 않습니다. 근거 확인 후 수정하세요.</span>
+          </div>
           {sample && <div className="ax-alert ax-alert-warning"><strong>예시 결과</strong><span>화면 설명용으로 지어낸 데이터입니다. 실제 검증 결과가 아닙니다.</span></div>}
           <div className="ax-metrics">
             <div className="ax-panel"><div className="ax-metric"><div className="ax-metric-label">전체</div><div className="ax-metric-value">{rows.length}</div></div></div>

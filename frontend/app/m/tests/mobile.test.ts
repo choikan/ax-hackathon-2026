@@ -41,7 +41,7 @@ test("비용과 과세 공급가액, 판독 불가와 0원은 구분", () => {
   assert.ok(issue({ ...draft, approvalNo: "0000000000000000" }));
 });
 test("중복 사진은 OCR 전에 중단", async (t) => {
-  t.mock.method(globalThis, "fetch", async () => response({ duplicate: true, path: "x", hash: "x" }));
+  t.mock.method(globalThis, "fetch", async (url: string) => url.endsWith("/mode") ? response({ mode: "private" }) : response({ duplicate: true, path: "x", hash: "x" }));
   await assert.rejects(upload(new Blob(["test"])), /409/);
 });
 test("OCR 결과에 섞인 카드 정보와 허용하지 않은 필드를 무시", async (t) => {
@@ -112,4 +112,17 @@ test("팀 계정과목·사원·프로젝트 구조와 저장 본문", async (t)
     subAccountCode: "B",
     companions: [],
   });
+});
+
+test("공개 체험의 사진은 기기 해시만 전송", async (t) => {
+  const mock = t.mock.method(globalThis, "fetch", async (url: string, init?: RequestInit) => {
+    if (url.endsWith("/mode")) return response({mode: "demo"});
+    assert.equal(typeof init?.body, "string");
+    const body = JSON.parse(String(init?.body));
+    assert.match(body.hash, /^[a-f0-9]{64}$/);
+    assert.deepEqual(Object.keys(body), ["hash"]);
+    return response({ path: "demo/test.jpg", hash: body.hash });
+  });
+  await upload(new Blob(["synthetic"]));
+  assert.equal(mock.mock.calls.length, 2);
 });

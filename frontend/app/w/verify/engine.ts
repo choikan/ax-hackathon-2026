@@ -21,7 +21,8 @@ export type EngineResult = { summary: Record<Verdict, number>; vouchers: Voucher
 export async function engineHealth(): Promise<boolean> {
   try {
     const res = await fetch(`${ENGINE_URL}/api/health`, { cache: 'no-store', signal: AbortSignal.timeout(4000) });
-    return res.ok;
+    const body = await res.json().catch(() => null);
+    return res.ok && body?.ok === true;
   } catch {
     return false;
   }

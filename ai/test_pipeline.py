@@ -4,7 +4,8 @@ from concurrent.futures import ThreadPoolExecutor
 from PIL import Image
 import pymupdf
 from extract import extract
-from pipeline import guess_voucher, load_cache, remember
+from pipeline import guess_voucher, load_cache, remember, _build
+from test_match import T
 
 def pdf(path, color):
     d = pymupdf.open(); d.new_page().draw_rect((0, 0, 300, 300), fill=color); d.save(path); d.close()
@@ -35,5 +36,13 @@ class Guess(unittest.TestCase):
     def test_tie(self): self.assertIsNone(self.go({"A": self.tx(("d1", 1)), "B": self.tx(("d1", 1))}, ("d1", 1)))
     def test_too_few(self): self.assertIsNone(self.go({"A": self.tx(("d1", 1))}, ("d1", 1), ("d2", 2), ("d3", 3)))
     def test_nothing_read(self): self.assertIsNone(self.go({"A": self.tx(("d1", 1))}, (None, None)))
+
+class MissingReceipt(unittest.TestCase):
+    def test_voucher_without_receipt_counts_each_transaction(self):
+        result = _build({"V": dict(txs=[T(), T(cost_row="V-003")], payable_total=22000, sum_total=22000)}, [], {})[0]
+        self.assertEqual(len(result["items"]), 2)
+        self.assertTrue(all(i["status"] == "확인 필요" for i in result["items"]))
+        self.assertEqual(result["items"][1]["tx_data"]["cost_row"], "V-003")
+        self.assertTrue(any("영수증이 없습니다" in w for w in result["warnings"]))
 
 if __name__ == "__main__": unittest.main()

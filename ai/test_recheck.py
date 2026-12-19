@@ -13,7 +13,7 @@ class Recheck(unittest.TestCase):
     def test_conflict_is_unsure(self):
         x = combine(R(total=22000, supply=20000, vat=2000), R())
         self.assertEqual(judge(x, T())[0], "확인 필요")
-    def test_conflict_ignored_when_matched(self): self.assertEqual(judge(combine(R(), R(pay_date="2026-11-08")), T())[0], "일치")
+    def test_conflict_needs_review_even_when_one_matches(self): self.assertEqual(judge(combine(R(), R(pay_date="2026-11-08")), T())[0], "확인 필요")
     def test_date_conflict(self): self.assertEqual(combine(R(), R(pay_date="2026-11-08"))["conflict"], {"pay_date": "2026-11-08"})
     def test_no_counterpart_keeps_first(self): self.assertEqual(combine(R(), None), R())
     def test_error_recovered(self): self.assertFalse(combine(dict(error="x", confidence="low"), R())["error"])

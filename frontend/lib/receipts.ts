@@ -73,7 +73,7 @@ export async function toApiRow(r: any): Promise<ReceiptRow> {
     id: r.id,
     employeeId: r.employee_id,
     imagePath: r.image_path,
-    imageUrl: /^(private-receipts|manual)\//.test(r.image_path) ? null : await signedUrl(r.image_path),
+    imageUrl: /^(demo|manual)\//.test(r.image_path) ? null : await signedUrl(r.image_path),
     fields: {
       ...paymentOf(r.ai_raw?.mobilePayment),
       bizNo: r.biz_no ?? undefined,

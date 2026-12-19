@@ -15,16 +15,20 @@ export async function confirmIds(ids: unknown, actor = 'admin') {
     const db = supabaseAdmin();
     const { data: before, error: bErr } = await db.from('receipts').select('id, verify_status').in('id', list);
     if (bErr) throw bErr;
-    if (!before?.length) return fail('영수증을 찾을 수 없어요.', 404);
-    const { error } = await db.from('receipts').update({ verify_status: 'confirmed' }).in('id', list);
+    if (!before?.length || before.length !== new Set(list).size) return fail('영수증을 찾을 수 없어요.', 404);
+    if (before.some(b => b.verify_status === 'unverified')) return fail('먼저 검증 결과를 확인해 주세요.', 409);
+    const { data: changed, error } = await db.from('receipts').update({ verify_status: 'confirmed' }).in('id', list).in('verify_status', ['match','warn','mismatch']).select('id');
     if (error) throw error;
-    const logs = before.map((b) => ({
+    const changedIds = new Set((changed ?? []).map(b => b.id));
+    const logs = before.filter(b => changedIds.has(b.id)).map((b) => ({
       receipt_id: b.id, actor: String(actor).slice(0, 50), action: 'confirm',
       before: { verify_status: b.verify_status }, after: { verify_status: 'confirmed' },
     }));
-    const { error: lErr } = await db.from('audit_logs').insert(logs);
-    if (lErr) throw lErr;
-    return NextResponse.json({ ok: true, confirmed: before.map((b) => b.id) });
+    if (logs.length) {
+      const { error: lErr } = await db.from('audit_logs').insert(logs);
+      if (lErr) throw lErr;
+    }
+    return NextResponse.json({ ok: true, confirmed: before.filter(b => changedIds.has(b.id) || b.verify_status === 'confirmed').map(b => b.id) });
   } catch (e) {
     return serverError(e);
   }

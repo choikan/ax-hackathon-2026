@@ -39,7 +39,7 @@ def parse_bc_text(block):
     """BC카드 매출전표 텍스트 블록 1개 → dict"""
     g = lambda pat: (re.search(pat, block) or [None, None])[1]
     dt = re.search(r"거래일시\s*(\d{4})년\s*(\d{2})월\s*(\d{2})일\s*(\d{2})시\s*(\d{2})분", block)
-    return dict(
+    fields = dict(
         pay_date=f"{dt[1]}-{dt[2]}-{dt[3]}" if dt else None,
         pay_time=f"{dt[4]}:{dt[5]}" if dt else None,
         supply=num(g(r"공급가액\s*([\d,]+)원")), vat=num(g(r"부가세\s*([\d,]+)원")),
@@ -49,6 +49,11 @@ def parse_bc_text(block):
         biz_no=g(r"사업자등록번호\s*(\d{10})"),
         address=(g(r"가맹점주소\s*(.+)") or "").strip(),
     )
+    # 텍스트 매출전표에 면세 항목이 없고 금액 구성이 명확할 때만 0으로 추론한다.
+    if all(fields.get(k) is not None for k in ("supply", "vat", "service", "total")):
+        if fields["supply"] + fields["vat"] + fields["service"] == fields["total"]:
+            fields["tax_free"] = 0
+    return fields
 
 def from_pdf(path, outdir):
     units, d, base = [], fitz.open(path), image_base(path, outdir)
@@ -107,7 +112,9 @@ def extract(path, outdir="out/units"):
     units = f(path, outdir)
     for u in units:
         u["voucher"] = voucher_of(path); u["source"] = os.path.basename(path)
-        if u.get("file"): u["sha1"] = hashlib.sha1(open(u["file"], "rb").read()).hexdigest()[:12]
+        if u.get("file"):
+            with open(u["file"], "rb") as image_file:
+                u["sha1"] = hashlib.sha1(image_file.read()).hexdigest()[:12]
     return units
 
 if __name__ == "__main__":
