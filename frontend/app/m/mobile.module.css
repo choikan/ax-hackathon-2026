@@ -1,3 +1,4 @@
+/* B · 모바일 화면. 색·글씨·모서리는 enscape_design_guide.md 값 그대로, 8장 모바일 값(여백 20, 버튼 52 등)을 쓴다. */
 @font-face {
   font-family: Pretendard;
   src: url("/mobile-privacy/PretendardVariable.woff2") format("woff2");
@@ -8,24 +9,33 @@
 :global(body):has(.mobile) {
   color-scheme: light;
   background: #edf1f6;
-  color: #15263e;
+  color: #334155;
 }
 .mobile {
-  --blue: #003b90;
-  --line: #d7e0ed;
+  --brand: #003b90;
+  --brand-hover: #002b6b;
+  --accent: #2f6fe0;
+  --blue-100: #e1eafb;
+  --blue-200: #bfd3f6;
+  --blue-300: #6e96e3;
+  --surface-soft: #f5f8fe;
+  --title: #0b1f4d;
+  --body: #334155;
+  --muted: #526174;
+  --ring: 0 0 0 3px rgba(47, 111, 224, 0.3);
   background: #edf1f6;
-  color: #15263e;
+  color: var(--body);
   min-height: 100dvh;
   width: 100%;
+  display: flex;
+  flex-direction: column;
   font:
-    16px/1.5 Pretendard,
+    400 18px/28px Pretendard,
     "Noto Sans KR",
-    "Noto Sans CJK KR",
     sans-serif;
-  letter-spacing: -0.025em;
   word-break: keep-all;
   overflow-wrap: anywhere;
-  padding: max(14px, env(safe-area-inset-top)) 18px max(32px, env(safe-area-inset-bottom));
+  padding: max(12px, env(safe-area-inset-top)) 20px max(32px, env(safe-area-inset-bottom));
   color-scheme: light;
 }
 .mobile,
@@ -33,8 +43,10 @@
   box-sizing: border-box;
 }
 .mobile > * {
-  max-width: 480px;
-  margin: 0 auto;
+  width: 100%;
+  max-width: 720px;
+  margin-left: auto;
+  margin-right: auto;
 }
 .mobile header,
 .mobile header strong,
@@ -56,25 +68,27 @@
 .mobile ol {
   justify-content: space-between;
 }
+/* 상단 바: 페이지 바탕색 그대로, 그림자 없음 */
 .mobile header {
-  height: 46px;
+  height: 48px;
 }
 .mobile header strong {
-  font-size: 19px;
-  letter-spacing: -0.04em;
+  font-size: 20px;
+  line-height: 28px;
+  font-weight: 600;
+  color: var(--title);
+  letter-spacing: -0.02em;
 }
 .mobile header a {
-  font-size: 14px;
-  color: #405675;
-  font-weight: 600;
+  font-size: 16px;
+  line-height: 24px;
+  color: var(--muted);
+  font-weight: 500;
   gap: 4px;
 }
-.mobile header span {
-  font-size: 22px;
-}
-.mobile svg:not(.art) {
-  width: 21px;
-  height: 21px;
+.mobile svg {
+  width: 20px;
+  height: 20px;
   stroke: currentColor;
   stroke-width: 1.8;
   stroke-linejoin: round;
@@ -83,25 +97,27 @@
   flex: none;
 }
 .mobile header strong svg {
-  background: var(--blue);
+  background: var(--brand);
   color: white;
   width: 32px;
   height: 32px;
-  border-radius: 9px;
-  padding: 5px;
+  border-radius: 12px;
+  padding: 6px;
 }
+/* 단계 표시 */
 .mobile ol {
   list-style: none;
-  padding: 20px 4px 23px;
-  gap: 6px;
+  margin: 0 auto;
+  padding: 20px 4px 24px;
+  gap: 8px;
 }
 .mobile li {
   position: relative;
   font-size: 14px;
-  letter-spacing: -0.04em;
-  color: #586881;
-  font-weight: 600;
-  gap: 6px;
+  line-height: 20px;
+  color: var(--muted);
+  font-weight: 500;
+  gap: 8px;
   white-space: nowrap;
 }
 .mobile li:not(:last-child) {
@@ -110,7 +126,7 @@
 .mobile li:not(:last-child)::after {
   content: "";
   height: 1px;
-  background: #cbd5e2;
+  background: var(--blue-200);
   flex: 1;
   margin: 0 4px;
 }
@@ -118,31 +134,56 @@
   display: grid;
   place-items: center;
   border-radius: 50%;
-  background: #dfe6ef;
+  background: var(--blue-100);
   width: 24px;
   height: 24px;
-  font-size: 13px;
+  font-size: 14px;
+  font-weight: 600;
 }
 .mobile .active {
-  color: var(--blue);
+  color: var(--brand);
+  font-weight: 600;
 }
 .mobile .active b {
-  background: var(--blue);
+  background: var(--brand);
   color: white;
 }
 .card,
-.mobile form,
 .stack {
   display: flex;
   flex-direction: column;
-  gap: 15px;
+  gap: 16px;
 }
+.mobile form {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+}
+/* 유리 패널 (모바일 카드 안쪽 여백 20) */
 .card {
-  padding: 22px;
-  background: rgba(255, 255, 255, 0.9);
-  border: 1px solid white;
+  padding: 20px;
+  background: rgba(255, 255, 255, 0.2);
+  -webkit-backdrop-filter: blur(20px);
+  backdrop-filter: blur(20px);
+  border: 1px solid rgba(255, 255, 255, 0.82);
   border-radius: 18px;
-  box-shadow: 0 5px 20px #003b9008;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.6),
+    0 9px 20px rgba(33, 102, 203, 0.12),
+    0 2px 4px rgba(76, 138, 219, 0.06);
+}
+@supports not ((backdrop-filter: blur(20px)) or (-webkit-backdrop-filter: blur(20px))) {
+  .card {
+    background: var(--surface-soft);
+    border-color: var(--blue-200);
+  }
+}
+/* 첫 화면: 촬영 버튼을 화면 아래쪽(손이 닿는 곳)에 둔다 */
+.bottom {
+  flex: 1;
+}
+.grow {
+  flex: 1;
 }
 .mobile h1,
 .mobile h2,
@@ -152,49 +193,48 @@
   margin: 0;
 }
 .mobile h1 {
-  font-size: 23px;
-  letter-spacing: -0.045em;
-  font-weight: 750;
+  font-size: 24px;
+  line-height: 32px;
+  font-weight: 600;
+  color: var(--title);
+  letter-spacing: -0.02em;
 }
 .mobile h2 {
-  font-size: 18px;
-  font-weight: 700;
+  font-size: 20px;
+  line-height: 28px;
+  font-weight: 600;
+  color: var(--title);
+  letter-spacing: -0.02em;
 }
 .mobile h2 span {
-  color: var(--blue);
+  color: var(--brand);
 }
 .mobile p {
-  color: #576981;
-  font-size: 15px;
-  line-height: 1.65;
+  color: var(--muted);
+  font-size: 16px;
+  line-height: 24px;
 }
 .center {
   text-align: center;
   padding: 0 0 12px;
 }
 .center p {
-  margin-top: 9px;
-}
-.art {
-  display: block;
-  width: 100%;
-  max-width: 290px;
-  height: clamp(152px, 26vh, 214px);
-  margin: 6px auto 1px;
+  margin-top: 8px;
 }
 .mobile aside {
-  font-size: 13px;
-  color: #536480;
+  font-size: 14px;
+  line-height: 20px;
+  color: var(--muted);
   justify-content: center;
-  padding-top: 19px;
-  gap: 6px;
+  padding-top: 20px;
+  gap: 8px;
 }
-.mobile aside svg:not(.art) {
-  width: 17px;
-  height: 17px;
+.mobile aside svg {
+  width: 16px;
+  height: 16px;
 }
 .stack {
-  gap: 10px;
+  gap: 12px;
 }
 .mobile a {
   text-decoration: none;
@@ -207,57 +247,76 @@
   margin: 0;
   min-width: 0;
 }
+/* 버튼: 모바일 최소 높이 52, 글자 16·600, 안쪽 여백 좌우 20 위아래 14, 둥근 사각형 */
 .mobile button,
 .mobile .primary,
 .mobile .secondary {
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 9px;
+  gap: 8px;
   border-radius: 12px;
-  font-weight: 650;
+  font-size: 16px;
+  line-height: 24px;
+  font-weight: 600;
   cursor: pointer;
   min-height: 52px;
-  padding: 0 8px;
-  transition: background-color 0.15s;
+  padding: 14px 20px;
+  border: 1px solid transparent;
+  transition:
+    background-color 0.15s,
+    border-color 0.15s,
+    box-shadow 0.15s;
 }
 .primary {
   color: white;
-  background: var(--blue);
-  border: 1px solid var(--blue);
+  background: var(--brand);
+}
+.mobile .primary:hover:not(:disabled),
+.mobile .primary:active:not(:disabled) {
+  background: var(--brand-hover);
 }
 .secondary,
 .option {
-  background: white;
-  color: var(--blue);
-  border: 1px solid #c9d6e7;
+  background: var(--blue-100);
+  color: var(--title);
+}
+.mobile .secondary:hover:not(:disabled),
+.mobile .secondary:active:not(:disabled),
+.mobile .option:hover,
+.mobile .option:active {
+  background: var(--blue-200);
 }
 .mobile .secondary[aria-pressed="true"] {
-  background: #edf4ff;
-  border-color: var(--blue);
+  background: var(--blue-200);
+  border-color: var(--brand);
 }
-.mobile :disabled {
-  opacity: 0.52;
+.mobile .primary:disabled,
+.mobile .secondary:disabled {
+  background: var(--blue-100);
+  color: var(--muted);
+  border-color: transparent;
   cursor: default;
 }
-.mobile button:active:not(:disabled) {
-  filter: brightness(0.93);
+.mobile .link:disabled {
+  color: var(--muted);
+  cursor: default;
 }
 .mobile :focus-visible {
-  outline: 3px solid #77a5f2;
-  outline-offset: 2px;
+  outline: none;
+  box-shadow: var(--ring);
 }
 .mobile .link {
   border: none;
   background: none;
-  color: var(--blue);
+  color: var(--brand);
   white-space: nowrap;
   flex-shrink: 0;
 }
 .pair {
   display: grid;
   grid-template-columns: 1fr 1fr;
-  gap: 10px;
+  gap: 12px;
 }
 .canvas,
 .mobile img {
@@ -271,37 +330,116 @@
   cursor: crosshair;
   max-height: 51dvh;
   width: auto;
+  border-radius: 12px;
+  border: 1px solid var(--blue-200);
+  background: var(--surface-soft);
+}
+/* 썸네일 120×100, 누르면 크게 */
+.mobile .thumbButton {
+  align-self: flex-start;
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  background: none;
 }
 .mobile .thumb {
-  max-height: 300px;
+  width: 120px;
+  height: 100px;
+  object-fit: cover;
+  border-radius: 12px;
+  border: 1px solid var(--blue-200);
+  background: var(--surface-soft);
+  margin: 0;
 }
+/* 확대 창 (모달) */
+.backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  background: rgba(11, 31, 77, 0.28);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+  animation: fade 0.2s;
+}
+.modal {
+  background: var(--surface-soft);
+  border-radius: 12px;
+  padding: 24px;
+  max-width: 100%;
+  max-height: 100%;
+  overflow: auto;
+  box-shadow:
+    0 24px 64px rgba(0, 59, 144, 0.3),
+    0 4px 16px rgba(0, 59, 144, 0.08);
+}
+.modalHead {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 16px;
+}
+.modalHead h2 {
+  flex: 1;
+}
+.modal img {
+  border-radius: 12px;
+  max-height: 70dvh;
+}
+@keyframes fade {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+/* 라벨: 16/24 굵기 500, 입력칸 위 */
 .mobile label,
 .mobile summary {
-  font-size: 14px;
-  color: #344862;
-  font-weight: 600;
+  font-size: 16px;
+  line-height: 24px;
+  color: var(--muted);
+  font-weight: 500;
 }
 .mobile summary {
   cursor: pointer;
-  color: var(--blue);
-  padding: 6px 0;
+  color: var(--brand);
+  padding: 8px 0;
 }
+/* 입력칸: 모서리 12, 테두리 rgba(163,196,239,0.53), 안쪽 여백 좌우 16 위아래 18.
+   글자는 16px: iOS가 16px 미만 입력칸에 초점이 가면 화면을 확대하기 때문 */
 .mobile input:not([type="file"]):not([type="checkbox"]),
 .mobile select {
   font-size: 16px;
-  color: #142c4a;
-  background: white;
-  border: 1px solid var(--line);
-  border-radius: 10px;
+  line-height: 20px;
+  color: var(--body);
+  background: rgba(255, 255, 255, 0.7);
+  border: 1px solid rgba(163, 196, 239, 0.53);
+  border-radius: 12px;
   width: 100%;
-  min-height: 48px;
-  padding: 10px 12px;
-  font-weight: 450;
+  padding: 18px 16px;
+  font-weight: 400;
   display: block;
+  transition:
+    border-color 0.15s,
+    box-shadow 0.15s;
+}
+.mobile input:not([type="file"]):not([type="checkbox"]):focus,
+.mobile select:focus {
+  outline: none;
+  border-color: var(--accent);
+  box-shadow: var(--ring);
+}
+.mobile input:disabled,
+.mobile select:disabled {
+  background: var(--blue-100);
+  color: var(--muted);
 }
 .mobile label input,
 .mobile label select {
-  margin-top: 6px;
+  margin-top: 4px;
 }
 .mobile .check {
   display: flex;
@@ -310,29 +448,30 @@
   cursor: pointer;
 }
 .mobile .check input {
-  width: 21px;
-  height: 21px;
+  width: 20px;
+  height: 20px;
   margin: 0;
-  accent-color: var(--blue);
+  accent-color: var(--brand);
   flex: none;
 }
 .mobile input::placeholder {
-  color: #75839b;
+  color: var(--muted);
 }
+/* 판독 주의: 경고 색 */
 .mobile .entry .uncertain:not([type="file"]):not([type="checkbox"]) {
-  border-color: #dba121;
-  background: #fffbeb;
+  border-color: #8a4009;
+  background: #fef3c7;
 }
 .mobile .flag {
-  color: #925700;
+  color: #8a4009;
   display: inline;
 }
 .mobile small {
-  color: #52657d;
-  font-size: 13px;
-  font-weight: 450;
+  color: var(--muted);
+  font-size: 14px;
+  font-weight: 400;
   display: block;
-  line-height: 1.55;
+  line-height: 20px;
 }
 .mobile h2 small {
   float: right;
@@ -341,75 +480,73 @@
 .mobile hr {
   height: 1px;
   border: 0;
-  background: var(--line);
+  background: var(--blue-200);
   width: 100%;
   margin: 0;
 }
 .mobile dl div {
-  padding: 10px 0;
-  font-size: 14px;
-  border-bottom: 1px solid #e7eef7;
+  padding: 12px 0;
+  font-size: 16px;
+  line-height: 24px;
+  border-bottom: 1px solid var(--blue-200);
 }
 .mobile dt {
-  color: #4e6480;
+  color: var(--muted);
   flex-shrink: 0;
 }
 .mobile dd {
   font-weight: 600;
+  color: var(--title);
   text-align: right;
 }
+/* 안내·금액 박스: 정보 색 */
 .mobile .cost,
 .mobile dl .cost,
 .mobile .hint {
-  background: #eef5ff;
-  color: var(--blue);
-  padding: 15px;
+  background: #dbeafe;
+  color: var(--brand);
+  padding: 16px;
   border-radius: 12px;
-  font-size: 14px;
+  font-size: 16px;
+  line-height: 24px;
+  border-bottom: 0;
 }
 .mobile .cost {
-  font-weight: 650;
+  font-weight: 600;
+  flex-wrap: wrap;
 }
-.cost strong {
-  font-size: 21px;
+.mobile .cost strong,
+.mobile .cost dd {
+  font-size: 20px;
+  line-height: 28px;
+  font-weight: 600;
+  color: var(--brand);
   text-align: right;
+  margin-left: auto;
+  font-variant-numeric: tabular-nums;
 }
 .mobile .error,
 .mobile .busy {
   position: sticky;
   bottom: 16px;
-  padding: 15px;
+  padding: 16px;
   border-radius: 12px;
-  color: white;
-  background: var(--blue);
-  margin-top: 14px;
+  margin-top: 16px;
   text-align: center;
+  font-size: 16px;
+  line-height: 24px;
+}
+.mobile .busy {
+  background: #dbeafe;
+  color: var(--brand);
 }
 .mobile .error {
-  background: #a13439;
-}
-@media (max-width: 370px) {
-  .mobile {
-    padding-left: 12px;
-    padding-right: 12px;
-  }
-  .mobile li {
-    font-size: 12px;
-    gap: 4px;
-  }
-  .card {
-    padding: 16px;
-  }
-  .mobile aside {
-    font-size: 12px;
-  }
-  .mobile ol {
-    padding-inline: 0;
-  }
+  background: #fee2e2;
+  color: #9f1239;
 }
 .mobile .extra {
-  border-block: 1px solid var(--line);
-  padding: 5px 0;
+  border-block: 1px solid var(--blue-200);
+  padding: 4px 0;
 }
 .mobile .extra summary {
   line-height: 28px;
@@ -417,30 +554,34 @@
 }
 .mobile .extra .stack {
   padding: 0 0 12px;
-  gap: 14px;
+  gap: 16px;
 }
 .mobile .breakdown {
-  background: #edf1f6;
+  background: var(--surface-soft);
+  border: 1px solid var(--blue-200);
   border-radius: 12px;
-  padding: 14px;
+  padding: 16px;
   display: grid;
   grid-template-columns: 1fr auto;
   gap: 8px;
-  font-size: 14px;
+  font-size: 16px;
+  line-height: 24px;
 }
 .mobile .breakdown strong {
   text-align: right;
+  font-variant-numeric: tabular-nums;
 }
+/* 확인 필요: 경고 색 */
 .mobile .review {
-  background: #fff7e8;
-  border: 1px solid #efd6a3;
-  color: #704309;
-  padding: 14px;
+  background: #fef3c7;
+  color: #8a4009;
+  padding: 16px;
   border-radius: 12px;
-  font-size: 14px;
+  font-size: 16px;
+  line-height: 24px;
 }
 .mobile .review p {
-  margin: 6px 0;
+  margin: 8px 0;
   color: inherit;
   font-size: inherit;
 }
@@ -457,7 +598,7 @@
   justify-content: space-between;
 }
 .mobile .entry {
-  margin-top: 6px;
+  margin-top: 4px;
   border-radius: 12px;
 }
 .mobile .entry input,
@@ -467,45 +608,46 @@
 }
 .mobile .tickButton {
   border: none;
-  width: 44px;
-  min-width: 44px;
+  width: 48px;
+  min-width: 48px;
   height: 48px;
   min-height: 48px;
   padding: 0;
   background: transparent;
 }
+/* 확인 표시 원: 성공 색 */
 .mobile .done,
 .mobile .pending {
   display: inline-grid;
   flex: none;
-  width: 23px;
-  height: 23px;
-  border: 1.6px solid #9babc1;
+  width: 24px;
+  height: 24px;
+  border: 2px solid var(--blue-300);
   border-radius: 50%;
   place-items: center;
 }
 .mobile .done {
   color: white;
-  background: #11844f;
-  border-color: #11844f;
+  background: #116530;
+  border-color: #116530;
 }
 .mobile .done svg {
-  width: 18px;
-  height: 18px;
+  width: 16px;
+  height: 16px;
   stroke-width: 3;
 }
 .mobile .validated .done,
 .mobile .fieldTitle .done,
 .mobile h2 .done {
-  width: 18px;
-  height: 18px;
+  width: 20px;
+  height: 20px;
   color: white;
 }
 .mobile .validated svg,
 .mobile .fieldTitle .done svg,
 .mobile h2 .done svg {
-  width: 15px;
-  height: 15px;
+  width: 16px;
+  height: 16px;
 }
 .mobile h2 .done {
   margin-left: 8px;
@@ -513,65 +655,57 @@
 }
 .mobile .entry:has(.done) input,
 .mobile .entry:has(.done) select {
-  border-color: #77b795;
-  background: #fbfffc;
+  border-color: #116530;
 }
 .mobile .progress {
-  border-block: 1px solid #dae3f1;
-  padding: 14px 0;
-  font-size: 14px;
+  border-block: 1px solid var(--blue-200);
+  padding: 16px 0;
+  font-size: 16px;
+  line-height: 24px;
 }
 .progress b {
-  color: #117849;
+  color: #116530;
   font-variant-numeric: tabular-nums;
 }
 .progress progress {
   display: block;
   width: 100%;
-  height: 6px;
+  height: 8px;
   border: none;
-  margin: 10px 0;
-  accent-color: #11844f;
+  margin: 8px 0;
+  accent-color: #116530;
   border-radius: 8px;
   overflow: hidden;
 }
 .progress progress::-webkit-progress-bar {
-  background: #e6edf6;
+  background: var(--blue-100);
 }
 .progress progress::-webkit-progress-value {
-  background: #11844f;
+  background: #116530;
 }
-.mobile .cost {
-  flex-wrap: wrap;
-}
-.mobile .cost strong {
-  font-size: 18px;
-  margin-left: auto;
+.progress progress::-moz-progress-bar {
+  background: #116530;
 }
 .mobile .busy button {
-  margin: 10px auto 0;
+  margin: 12px auto 0;
   width: 100%;
 }
-.mobile summary + img {
-  margin: 10px auto 0;
-  max-height: 55vh;
-  object-fit: contain;
-}
 .mobile .entry select {
-  font-size: 15px;
+  font-size: 16px;
 }
-
+/* AI 입력 표시: 알약형 배지, 정보 색 */
 .mobile .aiTag {
   display: inline-block;
-  margin-left: 6px;
-  padding: 0 6px;
-  border-radius: 6px;
-  background: #e6effe;
-  color: #1d4a9a;
-  font-size: 12px;
-  font-weight: 600;
+  margin-left: 8px;
+  padding: 0 8px;
+  border-radius: 999px;
+  background: #dbeafe;
+  color: #003b90;
+  font-size: 14px;
+  line-height: 20px;
+  font-weight: 650;
 }
 .mobile .reviewNote {
-  color: #925700;
-  font-weight: 550;
+  color: #8a4009;
+  font-weight: 500;
 }

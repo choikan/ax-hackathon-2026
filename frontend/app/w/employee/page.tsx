@@ -5,7 +5,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { ReceiptRow } from '@/lib/types';
 import { deleteReceipt, downloadExcel, fetchDepts, fetchNames, fetchReceipts, personOf, updateReceipt, type Names, type ReceiptPatch } from '../_lib/data';
 import { maskName, ruleChecks, won } from '../_lib/format';
-import { Badge, LoadError } from '../_ui/parts';
+import { Badge, ConfirmModal, LoadError } from '../_ui/parts';
 
 // 사용 내역 + 월말 취합. 로그인 없는 데모라 전체 내역을 불러와 월·부서·사원으로 골라 본다.
 // 사원 ID는 ERP 조직도 기준 '부서번호:이름' (조직도 API에 사번이 없음).
@@ -55,42 +55,48 @@ function EditModal({ row, onClose, onSaved }: { row: ReceiptRow; onClose: () => 
     Object.fromEntries(EDIT_KEYS.map(({ k }) => [k, row.fields[k] === undefined || row.fields[k] === null ? '' : String(row.fields[k])])),
   );
   const [err, setErr] = useState('');
+  const [badKey, setBadKey] = useState('');
   const [busy, setBusy] = useState(false);
+  const fail = (msg: string, key = '') => { setErr(msg); setBadKey(key); };
   async function save() {
     const patch: ReceiptPatch = {};
     for (const { k, money } of EDIT_KEYS) {
       const v = form[k].trim();
       if (money) {
-        if (!/^\d{1,10}$/.test(v.replace(/,/g, ''))) return setErr('금액은 숫자로 입력해 주세요.');
+        if (!/^\d{1,10}$/.test(v.replace(/,/g, ''))) return fail('금액은 숫자로 입력해 주세요.', k);
         (patch as Record<string, unknown>)[k] = Number(v.replace(/,/g, ''));
       } else (patch as Record<string, unknown>)[k] = v;
     }
-    if (!patch.paidAt || !/^\d{4}-\d{2}-\d{2}$/.test(patch.paidAt)) return setErr('결제일을 확인해 주세요.');
+    if (!patch.paidAt || !/^\d{4}-\d{2}-\d{2}$/.test(patch.paidAt)) return fail('결제일을 확인해 주세요.', 'paidAt');
     const payment = assessPayment({ ...row.fields, ...patch });
-    if (payment.error) return setErr(payment.error);
+    if (payment.error) return fail(payment.error);
     setBusy(true);
-    setErr('');
+    fail('');
     try {
       const saved = await updateReceipt(row.id, patch);
       onSaved(saved ?? { ...row, fields: { ...row.fields, ...patch }, expenseAmount: payment.review ? null : (patch.total ?? 0) - (patch.vat ?? 0), verifyStatus: payment.review ? 'warn' : 'unverified' });
     } catch (e) {
-      setErr((e as Error).message);
+      fail((e as Error).message);
       setBusy(false);
     }
   }
   return (
     <div className="ax-backdrop" onClick={onClose}>
       <div className="ax-modal" style={{ minWidth: 360 }} onClick={(e) => e.stopPropagation()}>
-        <div className="ax-section-head">
-          <h2 className="ax-h2 ax-grow">내역 수정</h2>
+        <div className="ax-modal-head">
+          <h2 className="ax-h2">내역 수정</h2>
           <button className="ax-btn ax-btn-secondary" onClick={onClose}>닫기</button>
+          <button className="ax-btn ax-btn-primary" onClick={save} disabled={busy}>{busy ? '저장 중' : '저장'}</button>
         </div>
-        <div className="ax-stack" style={{ gap: 10 }}>
+        <div className="ax-stack" style={{ gap: 12 }}>
+          {err && <div className="ax-alert ax-alert-danger" role="alert">{err}</div>}
           {EDIT_KEYS.map(({ k, label, money }) => (
-            <label key={k} style={{ display: 'grid', gridTemplateColumns: '110px 1fr', alignItems: 'center', gap: 8 }}>
-              <span className="ax-muted">{label}</span>
+            <label key={k}>
+              <span className="ax-label">{label}</span>
               <input
                 className="ax-input"
+                style={{ width: '100%' }}
+                aria-invalid={badKey === k}
                 type={k === 'paidAt' ? 'date' : 'text'}
                 inputMode={money ? 'numeric' : undefined}
                 value={form[k]}
@@ -98,9 +104,6 @@ function EditModal({ row, onClose, onSaved }: { row: ReceiptRow; onClose: () => 
               />
             </label>
           ))}
-          <small className="ax-muted">수정하면 검증 상태가 &lsquo;검증 전&rsquo;으로 돌아가 관리자가 다시 확인해요.</small>
-          {err && <div className="ax-alert ax-alert-danger" role="alert">{err}</div>}
-          <button className="ax-btn ax-btn-primary" onClick={save} disabled={busy}>{busy ? '저장 중' : '저장'}</button>
         </div>
       </div>
     </div>
@@ -117,7 +120,8 @@ export default function EmployeePage() {
   const [person, setPerson] = useState('');
   const [busy, setBusy] = useState(false);
   const [editing, setEditing] = useState<ReceiptRow | null>(null);
-  const [deleting, setDeleting] = useState('');
+  const [deleting, setDeleting] = useState<ReceiptRow | null>(null);
+  const [deleteBusy, setDeleteBusy] = useState(false);
   const [notice, setNotice] = useState('');
   const [onlyIssues, setOnlyIssues] = useState(false);
   const monthSet = useRef(false);
@@ -192,11 +196,7 @@ export default function EmployeePage() {
   }
 
   async function onDelete(r: ReceiptRow) {
-    if (deleting !== r.id) {
-      setDeleting(r.id);
-      setNotice('한 번 더 누르면 삭제돼요. 사진도 함께 지워져요.');
-      return;
-    }
+    setDeleteBusy(true);
     try {
       await deleteReceipt(r.id);
       setRows((rows ?? []).filter((x) => x.id !== r.id));
@@ -204,7 +204,8 @@ export default function EmployeePage() {
     } catch (e) {
       setNotice((e as Error).message);
     } finally {
-      setDeleting('');
+      setDeleteBusy(false);
+      setDeleting(null);
     }
   }
 
@@ -226,13 +227,13 @@ export default function EmployeePage() {
 
       <div className="ax-metrics" style={{ gridTemplateColumns: 'repeat(2, minmax(0, 1fr))' }}>
         <section className="ax-panel">
-          <div className="ax-section-head"><h2 className="ax-h2 ax-grow">부서별</h2><span className="ax-muted">눌러서 고르기</span></div>
-          <table className="ax-table">
+          <div className="ax-section-head"><h2 className="ax-h2 ax-grow">부서별</h2></div>
+          <table className="ax-table is-small">
             <thead><tr><th>부서</th><th className="r">건수</th><th className="r">총 결제금액</th><th className="r">비용처리 합계</th></tr></thead>
             <tbody>
               {groups.depts.map((g) => (
-                <tr key={g.key} onClick={() => pick('dept', g.key)} style={{ cursor: 'pointer', fontWeight: dept === g.key ? 700 : undefined }} aria-selected={dept === g.key}>
-                  <td>{dept === g.key ? '✓ ' : ''}{g.label}</td><td className="r">{g.count}</td><td className="r">{won(g.total)}</td><td className="r">{won(g.expense)}</td>
+                <tr key={g.key} onClick={() => pick('dept', g.key)} className={`is-link${dept === g.key ? ' is-selected' : ''}`} aria-selected={dept === g.key}>
+                  <td>{g.label}</td><td className="r">{g.count}</td><td className="r">{won(g.total)}</td><td className="r">{won(g.expense)}</td>
                 </tr>
               ))}
             </tbody>
@@ -241,12 +242,12 @@ export default function EmployeePage() {
         </section>
         <section className="ax-panel">
           <div className="ax-section-head"><h2 className="ax-h2 ax-grow">개인별{dept ? ` · ${dept}` : ''}</h2></div>
-          <table className="ax-table">
+          <table className="ax-table is-small">
             <thead><tr><th>사원</th><th>부서</th><th className="r">건수</th><th className="r">비용처리 합계</th></tr></thead>
             <tbody>
               {groups.people.map((g) => (
-                <tr key={g.key} onClick={() => pick('person', g.key)} style={{ cursor: 'pointer', fontWeight: person === g.key ? 700 : undefined }} aria-selected={person === g.key}>
-                  <td>{person === g.key ? '✓ ' : ''}{g.label}</td><td>{g.dept}</td><td className="r">{g.count}</td><td className="r">{won(g.expense)}</td>
+                <tr key={g.key} onClick={() => pick('person', g.key)} className={`is-link${person === g.key ? ' is-selected' : ''}`} aria-selected={person === g.key}>
+                  <td>{g.label}</td><td>{g.dept}</td><td className="r">{g.count}</td><td className="r">{won(g.expense)}</td>
                 </tr>
               ))}
             </tbody>
@@ -257,17 +258,16 @@ export default function EmployeePage() {
       <section className="ax-panel">
         <div className="ax-section-head">
           <h2 className="ax-h2">{shown.length}건</h2>
-          <span className="ax-muted ax-num">총 결제금액 {won(sum(shown, (r) => r.fields.total))}원 · 비용처리 합계 {won(sum(shown, (r) => r.expenseAmount))}원</span>
+          <span className="ax-muted ax-num">총 결제금액 {won(sum(shown, (r) => r.fields.total))}원 · 비용처리 합계 {won(sum(shown, (r) => r.expenseAmount))}원{shown.some((r) => r.expenseAmount == null) ? ' (미확정 제외)' : ''}</span>
           <span className="ax-grow" />
           {(dept || person) && <button className="ax-btn ax-btn-secondary" onClick={() => { setDept(''); setPerson(''); }}>선택 해제</button>}
           <button className="ax-btn ax-btn-primary" onClick={onExport} disabled={busy || !shown.length}>{busy ? '만드는 중' : 'ERP 입력목록 엑셀 내보내기'}</button>
         </div>
-        {shown.some(r => r.expenseAmount == null) && <p className="ax-muted">미확정 비용은 비용처리 합계에서 제외합니다.</p>}
         {notice && <div className="ax-alert ax-alert-info" role="status">{notice}</div>}
         {issueCount > 0 && (
           <div className="ax-alert ax-alert-warning" style={{ marginBottom: 12 }}>
             <strong>제출 전 확인 {issueCount}건</strong>
-            <span>금액 검산이 안 맞거나 중복으로 보이는 내역이에요. 재무팀에 넘기기 전에 고쳐 주세요.</span>
+            <span>검산 불일치·중복 의심</span>
             <span className="ax-grow" />
             <button className="ax-btn ax-btn-secondary" onClick={() => setOnlyIssues(!onlyIssues)}>{onlyIssues ? '전체 보기' : '이 건만 보기'}</button>
           </div>
@@ -304,7 +304,7 @@ export default function EmployeePage() {
                   <td className="r">{r.companionCount ? `${r.companionCount}명` : '-'}</td>
                   <td>
                     <Badge status={r.verifyStatus} forEmployee />
-                    {issues.has(r.id) && <div className="ax-muted" style={{ fontSize: 13, marginTop: 4, whiteSpace: 'nowrap' }}>{issues.get(r.id)!.join(', ')}</div>}
+                    {issues.has(r.id) && <div className="ax-muted ax-hint" style={{ marginTop: 4, whiteSpace: 'nowrap' }}>{issues.get(r.id)!.join(', ')}</div>}
                   </td>
                   <td style={{ whiteSpace: 'nowrap' }}>
                     {r.verifyStatus === 'confirmed' ? (
@@ -312,7 +312,7 @@ export default function EmployeePage() {
                     ) : (
                       <>
                         <button className="ax-btn ax-btn-secondary" onClick={() => setEditing(r)}>수정</button>{' '}
-                        <button className="ax-btn ax-btn-secondary" onClick={() => onDelete(r)}>{deleting === r.id ? '삭제 확인' : '삭제'}</button>
+                        <button className="ax-btn ax-btn-danger" onClick={() => setDeleting(r)}>삭제</button>
                       </>
                     )}
                   </td>
@@ -324,6 +324,16 @@ export default function EmployeePage() {
           {!rows && !error && <div className="ax-empty">불러오는 중</div>}
         </div>
       </section>
+      {deleting && (
+        <ConfirmModal
+          title="영수증을 삭제할까요?"
+          detail={`${deleting.fields.vendor ?? '거래처 없음'} · ${won(deleting.fields.total)}원 · 사진도 함께 지워져요`}
+          confirmText={deleteBusy ? '삭제 중' : '삭제'}
+          busy={deleteBusy}
+          onConfirm={() => onDelete(deleting)}
+          onClose={() => !deleteBusy && setDeleting(null)}
+        />
+      )}
       {editing && (
         <EditModal
           row={editing}

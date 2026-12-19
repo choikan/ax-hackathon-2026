@@ -30,50 +30,6 @@ import {
 import { assessPayment, extraKeys, extraLabels, isMode, modeNames } from "../../../lib/domestic";
 import s from "../mobile.module.css";
 
-function Art() {
-  return (
-    <svg aria-hidden="true" className={s.art} viewBox="0 0 290 206" fill="none">
-      <ellipse cx="145" cy="104" rx="105" ry="88" fill="#e6effe" />
-      <path
-        d="M49 58V41q0-11 11-11h19m132 0h19q11 0 11 11v17M49 148v17q0 11 11 11h19m132 0h19q11 0 11-11v-17"
-        stroke="#3569b9"
-        strokeWidth="3"
-        strokeLinecap="round"
-      />
-      <g transform="rotate(-9 142 102)">
-        <path
-          d="M90 20h110v158l-11-7-11 7-11-7-11 7-11-7-11 7-11-7-11 7-11-7-11 7z"
-          fill="#bfd3ef"
-          transform="translate(5,6)"
-        />
-        <path
-          d="M90 20h110v158l-11-7-11 7-11-7-11 7-11-7-11 7-11-7-11 7-11-7-11 7z"
-          stroke="#a6c1ed"
-          fill="white"
-        />
-        <path d="M107 42h31m-31 14h52" stroke="#003b90" strokeWidth="6" strokeLinecap="round" />
-        <path d="M107 72h75m-75 49h75" stroke="#b8c9e5" strokeWidth="2" strokeDasharray="4 4" />
-        <path
-          d="M108 86h29m29 0h15m-73 18h20m38 0h15"
-          stroke="#96b1d7"
-          strokeWidth="5"
-          strokeLinecap="round"
-        />
-        <path d="M108 141h45" stroke="#3268bd" strokeWidth="7" strokeLinecap="round" />
-      </g>
-      <path d="M60 96h170" stroke="#447ff2" strokeLinecap="round" strokeWidth="3" />
-      <circle cx="202" cy="148" r="29" fill="#003b90" stroke="white" strokeWidth="4" />
-      <path
-        d="m190 148 8 8 16-17"
-        stroke="white"
-        strokeWidth="5"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-    </svg>
-  );
-}
-
 function Select({
   label,
   rows,
@@ -123,6 +79,7 @@ function Tick({ active }: { active: boolean }) {
 export default function MobileReceipt() {
   const [step, setStep] = useState(0);
   const [preview, setPreview] = useState("");
+  const [zoom, setZoom] = useState(false);
   const [photo, setPhoto] = useState<Blob>();
   const [suggested, setSuggested] = useState<number>();
   const [message, setMessage] = useState("");
@@ -512,16 +469,9 @@ export default function MobileReceipt() {
         </ol>
       )}
       {step === 0 && (
-        <section className={s.card}>
-          <Art />
-          <div className={s.center}>
-            <h1>영수증을 어떻게 등록할까요?</h1>
-            <p>
-              사진으로 금액을 채우거나
-              <br />
-              직접 입력해 등록할 수 있어요.
-            </p>
-          </div>
+        <section className={`${s.card} ${s.bottom}`}>
+          <h1>영수증을 어떻게 등록할까요?</h1>
+          <span className={s.grow} />
           {cameraButton}
           <button type="button" className={s.secondary} onClick={() => manual()} disabled={!!busy}>
             <svg viewBox="0 0 24 24" aria-hidden="true">
@@ -532,9 +482,7 @@ export default function MobileReceipt() {
           <button type="button" className={s.link} onClick={() => album.current?.click()} disabled={!!busy}>
             앨범 사진으로 스캔
           </button>
-          <small>
-            기기 또는 승인된 AI가 사진 전체를 읽어요. 카드번호와 소유자 이름은 등록 항목에서 제외해요.
-          </small>
+          <small>카드번호·소유자 이름은 등록 항목에서 제외해요.</small>
         </section>
       )}
       {step === 1 && (
@@ -576,41 +524,9 @@ export default function MobileReceipt() {
             <h1>{auto ? "AI 스캔 결과" : "직접 입력"}</h1>
             <p className={s.hint}>{message}</p>
             {preview && (
-              <details>
-                <summary>촬영한 영수증 보기</summary>
+              <button type="button" className={s.thumbButton} onClick={() => setZoom(true)} aria-label="촬영한 영수증 크게 보기">
                 {/* eslint-disable-next-line @next/next/no-img-element -- local preview */}
-                <img src={preview} alt="기기에서 확인하는 영수증 전체" />
-              </details>
-            )}
-            <div className={s.pair}>
-              <button
-                type="button"
-                className={s.secondary}
-                disabled={!!busy}
-                onClick={() => camera.current?.click()}
-              >
-                {preview ? "다시 스캔" : "AI 스캔"}
-              </button>
-              <button
-                type="button"
-                className={s.secondary}
-                disabled={!!busy}
-                onClick={() => attachment.current?.click()}
-              >
-                {preview ? "사진 교체" : "사진만 첨부"}
-              </button>
-            </div>
-            {preview && (
-              <button
-                type="button"
-                className={s.link}
-                onClick={() => {
-                  attach();
-                  setMessage("사진을 제외했어요. 입력한 정보는 유지됩니다.");
-                  setAuto(false);
-                }}
-              >
-                사진 제외
+                <img src={preview} alt="촬영한 영수증" className={s.thumb} />
               </button>
             )}
             <div className={s.progress}>
@@ -621,9 +537,7 @@ export default function MobileReceipt() {
                 </b>
               </div>
               <progress aria-label="확인 완료" value={needed.length - pending.length} max={needed.length} />
-              <small>
-                각 입력란 또는 오른쪽 원을 터치하면 초록색 체크가 표시돼요. 직접 입력한 항목도 체크돼요.
-              </small>
+              <small>입력란이나 오른쪽 원을 터치해 확인</small>
             </div>
             {basicKeys.slice(0, 4).map(field)}
             <div className={s.field}>
@@ -647,9 +561,7 @@ export default function MobileReceipt() {
             <h2>
               결제 금액 <small>원 단위</small>
             </h2>
-            <small>
-              총 결제금액에는 할인 후 영수증 합계를 입력하세요. 결제수단으로 쓴 포인트는 합계에 포함해요.
-            </small>
+            <small>할인 후 합계 (포인트 결제분 포함)</small>
             {field("total")}
             {suggested != null && (
               <div className={s.review}>
@@ -769,6 +681,37 @@ export default function MobileReceipt() {
             {projects.some((p) => p.mock) && <small>프로젝트는 임시 목록입니다.</small>}
             <Select label="프로젝트" rows={projects} value={project} change={setProject} />
           </section>
+          <div className={s.pair}>
+            <button
+              type="button"
+              className={s.secondary}
+              disabled={!!busy}
+              onClick={() => camera.current?.click()}
+            >
+              {preview ? "다시 스캔" : "AI 스캔"}
+            </button>
+            <button
+              type="button"
+              className={s.secondary}
+              disabled={!!busy}
+              onClick={() => attachment.current?.click()}
+            >
+              {preview ? "사진 교체" : "사진만 첨부"}
+            </button>
+          </div>
+          {preview && (
+            <button
+              type="button"
+              className={s.link}
+              onClick={() => {
+                attach();
+                setMessage("사진을 제외했어요. 입력한 정보는 유지됩니다.");
+                setAuto(false);
+              }}
+            >
+              사진 제외
+            </button>
+          )}
           <button className={s.primary} disabled={!!busy}>
             등록 내용 확인{pending.length > 0 ? " · " + pending.length + "개 남음" : ""}
           </button>
@@ -796,10 +739,7 @@ export default function MobileReceipt() {
               .filter((k) => draft[k])
               .map((k) => (
                 <div key={k}>
-                  <dt className={s.validated}>
-                    <Tick active={true} />
-                    {labels[k]}
-                  </dt>
+                  <dt>{labels[k]}</dt>
                   <dd>
                     {money.has(k) ? won(Number(draft[k])) : draft[k]}
                     <small>{originLabel(k)}</small>
@@ -808,16 +748,13 @@ export default function MobileReceipt() {
               ))}
             {draft.regionCity?.trim() && (
               <div>
-                <dt className={s.validated}><Tick active={true} />지역</dt>
+                <dt>지역</dt>
                 <dd>{draft.regionCity}</dd>
               </div>
             )}
             {payment.pointMode && (
               <div>
-                <dt className={s.validated}>
-                  <Tick active={true} />
-                  포인트 적용 방식
-                </dt>
+                <dt>포인트 적용 방식</dt>
                 <dd>{modeNames[payment.pointMode]}</dd>
               </div>
             )}
@@ -863,7 +800,6 @@ export default function MobileReceipt() {
       {step === 3 && (
         <section className={s.card}>
           <div className={s.center}>
-            <Art />
             <h1>영수증을 등록했어요</h1>
             {review && <p>재무팀 확인 대상으로 표시했어요.</p>}
             <p>
@@ -874,6 +810,18 @@ export default function MobileReceipt() {
             새 영수증 등록
           </a>
         </section>
+      )}
+      {zoom && preview && (
+        <div className={s.backdrop} onClick={() => setZoom(false)}>
+          <div className={s.modal} role="dialog" aria-modal="true" aria-label="영수증 원본" onClick={(e) => e.stopPropagation()}>
+            <div className={s.modalHead}>
+              <h2>영수증 원본</h2>
+              <button type="button" className={s.secondary} onClick={() => setZoom(false)}>닫기</button>
+            </div>
+            {/* eslint-disable-next-line @next/next/no-img-element -- local preview */}
+            <img src={preview} alt="기기에서 확인하는 영수증 전체" />
+          </div>
+        </div>
       )}
       {busy && (
         <div className={s.busy} role="status">
