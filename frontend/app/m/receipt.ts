@@ -38,6 +38,12 @@ export function fields(d: Draft) {
     taxableSupply: Number(d.taxableSupply),
   };
 }
+/** AI가 채운 칸만 서버 형식으로. 금액은 숫자, 빈칸은 뺀다 */
+export function aiFields(d: Draft) {
+  const out: Record<string, string | number> = {};
+  for (const k of keys) if (d[k] !== "") out[k] = money.has(k) ? Number(d[k]) : d[k];
+  return out;
+}
 export function issue(d: Draft) {
   if (sensitive(d.vendor) || sensitive(d.approvalNo))
     return "카드 정보가 포함된 항목은 등록할 수 없어요.";
@@ -62,6 +68,7 @@ export type RecordInput = Upload &
     subAccountCode?: string;
     projectId: string;
     companions: Guest[];
+    aiRaw?: unknown; // AI 원래 값 + 사원 확인 기록 (관리자 비교 화면의 'AI 판독' 칸)
   };
 
 // API 계약 변경 시 이 파일만 수정한다. 인증 키는 서버에서 관리한다.

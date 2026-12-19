@@ -407,3 +407,35 @@
     padding-inline: 0;
   }
 }
+/* 사람 확인: AI가 채운 칸 표시와 "영수증과 같아요" 버튼 */
+.mobile .aiTag {
+  display: inline-block;
+  margin-left: 6px;
+  padding: 0 6px;
+  border-radius: 6px;
+  background: #e6effe;
+  color: #1d4a9a;
+  font-size: 12px;
+  font-weight: 600;
+}
+.mobile .reviewNote {
+  color: #925700;
+  font-weight: 550;
+}
+.mobile .okOff,
+.mobile .okOn {
+  margin-top: 6px;
+  padding: 8px 12px;
+  border-radius: 10px;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  border: 1px solid #b8c7e0;
+  background: #fff;
+  color: #1d4a9a;
+}
+.mobile .okOn {
+  border-color: #1f7a4d;
+  background: #e8f6ee;
+  color: #1f7a4d;
+}

@@ -22,6 +22,7 @@ import {
   type Upload,
   type Option,
   type Guest,
+  aiFields,
 } from "../receipt";
 import s from "../mobile.module.css";
 
@@ -106,6 +107,13 @@ export default function MobileReceipt() {
   const [draft, setDraft] = useState<Draft>(empty);
   const [uncertain, setUncertain] = useState<Key[]>([]);
   const [auto, setAuto] = useState(false);
+  // 사람 확인: AI가 채운 원래 값과, 사원이 "맞아요"를 누른 칸. 수정한 칸은 확인한 것으로 본다.
+  const [aiDraft, setAiDraft] = useState<Draft | null>(null);
+  const [checked, setChecked] = useState<Key[]>([]);
+  const fromAi = (k: Key) => !!aiDraft && aiDraft[k] !== "";
+  const edited = (k: Key) => fromAi(k) && draft[k] !== aiDraft![k];
+  const reviewed = (k: Key) => !fromAi(k) || edited(k) || checked.includes(k);
+  const pending = keys.filter((k) => !reviewed(k));
   const [person, setPerson] = useState<Option>();
   const [guests, setGuests] = useState<Guest[]>([]);
   const [accounts, setAccounts] = useState<Option[]>([]);
@@ -192,10 +200,14 @@ export default function MobileReceipt() {
       try {
         const ai = await recognize(image);
         setDraft(ai.draft);
+        setAiDraft(ai.draft);
+        setChecked([]);
         setUncertain(ai.uncertain);
         setAuto(true);
       } catch {
         setAuto(false);
+        setAiDraft(null);
+        setChecked([]);
         setDraft(empty);
         setUncertain([]);
       }
@@ -225,6 +237,20 @@ export default function MobileReceipt() {
         subAccountCode: sub || undefined,
         projectId: project,
         companions: guests,
+        // AI 원래 값과 사원 확인 기록. 카드 정보는 recognize()에서 이미 걸러진 값만 남는다.
+        aiRaw: aiDraft
+          ? {
+              source: "mobile",
+              fields: aiFields(aiDraft),
+              review: {
+                by: person.id,
+                at: new Date().toISOString(),
+                confirmed: keys.filter((k) => fromAi(k) && !edited(k)),
+                edited: keys.filter(edited),
+                manual: keys.filter((k) => !fromAi(k)),
+              },
+            }
+          : undefined,
       });
       go(3);
       setPreview("");
@@ -245,7 +271,8 @@ export default function MobileReceipt() {
     return (
       <label key={k}>
         {labels[k]}
-        {maybe && <small className={s.flag}> 확인</small>}
+        {fromAi(k) && <small className={s.aiTag}>AI 입력</small>}
+        {maybe && <small className={s.flag}> 신뢰도 낮음</small>}
         <input
           className={maybe ? s.uncertain : undefined}
           autoComplete="off"
@@ -277,6 +304,23 @@ export default function MobileReceipt() {
             setError("");
           }}
         />
+        {fromAi(k) &&
+          (edited(k) ? (
+            <small className={s.reviewNote}>
+              수정함 · AI 값: {money.has(k) && aiDraft![k] ? won(Number(aiDraft![k])) : aiDraft![k]}
+            </small>
+          ) : (
+            <button
+              type="button"
+              className={checked.includes(k) ? s.okOn : s.okOff}
+              aria-pressed={checked.includes(k)}
+              onClick={() =>
+                setChecked(checked.includes(k) ? checked.filter((a) => a !== k) : [...checked, k])
+              }
+            >
+              {checked.includes(k) ? "✓ 영수증과 같아요" : "영수증과 같으면 눌러 주세요"}
+            </button>
+          ))}
       </label>
     );
   }
@@ -396,7 +440,11 @@ export default function MobileReceipt() {
           onSubmit={(e) => {
             e.preventDefault();
             const problem = issue(draft);
-            if (problem) setError(problem);
+            if (pending.length)
+              setError(
+                `AI가 채운 칸 ${pending.length}개를 영수증과 대조해 주세요: ${pending.map((k) => labels[k]).join(", ")}`,
+              );
+            else if (problem) setError(problem);
             else if (!person) setError("조직도에서 등록 사원을 선택해 주세요.");
             else if (!account || (parts.length > 0 && !sub) || !project)
               setError("계정과목, 세부계정과 프로젝트를 확인해 주세요.");
@@ -416,7 +464,7 @@ export default function MobileReceipt() {
             <h1>결제 정보</h1>
             <p className={s.hint}>
               {auto
-                ? "자동 입력된 값과 빈칸을 사진과 대조해 주세요."
+                ? "AI가 채운 칸은 영수증과 하나씩 대조해서, 같으면 \"영수증과 같아요\"를 누르고 다르면 고쳐 주세요. 모두 확인해야 다음으로 넘어가요."
                 : "자동 입력을 사용할 수 없어요. 영수증을 보고 직접 입력해 주세요."}
             </p>
             <details>
@@ -424,6 +472,11 @@ export default function MobileReceipt() {
               {/* eslint-disable-next-line @next/next/no-img-element -- 기기에서 생성한 비공개 blob */}
               <img src={preview} alt="가림 처리 후 업로드한 영수증" />
             </details>
+            {auto && (
+              <p className={s.reviewNote} role="status">
+                확인 {keys.filter((k) => fromAi(k) && reviewed(k)).length} / {keys.filter(fromAi).length}칸
+              </p>
+            )}
             {keys.slice(0, 4).map(field)}
           </section>
           <section className={s.card}>
@@ -492,7 +545,16 @@ export default function MobileReceipt() {
             {keys.map((k) => (
               <div key={k}>
                 <dt>{labels[k]}</dt>
-                <dd>{money.has(k) ? won(Number(draft[k])) : draft[k]}</dd>
+                <dd>
+                  {money.has(k) ? won(Number(draft[k])) : draft[k]}
+                  <small>
+                    {!fromAi(k)
+                      ? "직접 입력"
+                      : edited(k)
+                        ? `사원 수정 (AI: ${money.has(k) ? won(Number(aiDraft![k])) : aiDraft![k]})`
+                        : "AI 입력 · 사원 확인"}
+                  </small>
+                </dd>
               </div>
             ))}
             <div className={s.cost}>
