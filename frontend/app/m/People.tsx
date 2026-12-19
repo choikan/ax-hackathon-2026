@@ -9,9 +9,7 @@ export function employeeLabel(person: Option) {
   return name + (person.dept ? " · " + person.dept : "") + " (" + id + ")";
 }
 export function guestLabel(g: Guest) {
-  return "externalName" in g
-    ? g.externalName.slice(0, 1) + "** · 외부"
-    : g.employeeName.slice(0, 1) + "**";
+  return "externalName" in g ? g.externalName.slice(0, 1) + "** · 외부" : g.employeeName.slice(0, 1) + "**";
 }
 
 export function People({
@@ -38,8 +36,7 @@ export function People({
         const list = await lookup("employees", q.trim());
         if (cancelled) return;
         const available = list.filter(
-          (row) =>
-            row.id !== person?.id && !guests.some((g) => "employeeId" in g && g.employeeId === row.id),
+          (row) => row.id !== person?.id && !guests.some((g) => "employeeId" in g && g.employeeId === row.id),
         );
         setRows(available);
         note(available.length ? "" : "선택 가능한 사원이 없어요.");
@@ -87,7 +84,16 @@ export function People({
   );
   return (
     <section className={s.card}>
-      <h2>등록 사원</h2>
+      <h2>
+        등록 사원
+        {person && (
+          <span className={s.done} aria-label="선택 완료">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M5 12l4 4L19 6" />
+            </svg>
+          </span>
+        )}
+      </h2>
       {person ? (
         <div className={s.row}>
           <strong>{employeeLabel(person)}</strong>
@@ -156,7 +162,14 @@ export function People({
           )}
           {guests.map((g, i) => (
             <div key={i} className={s.row}>
-              {guestLabel(g)}
+              <span className={s.validated}>
+                <span className={s.done} aria-label="추가 완료">
+                  <svg viewBox="0 0 24 24" aria-hidden="true">
+                    <path d="M5 12l4 4L19 6" />
+                  </svg>
+                </span>
+                {guestLabel(g)}
+              </span>
               <button
                 type="button"
                 className={s.link}
