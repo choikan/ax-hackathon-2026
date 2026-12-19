@@ -109,7 +109,7 @@ export function issue(d: Draft) {
 }
 export type Option = { id: string; name: string; dept?: string; parent?: string; mock?: boolean };
 export function employeeLabel(person: Option) {
-  const name = person.mock ? "[임시] " + person.name : person.name.slice(0, 1) + "**";
+  const name = person.mock ? "[임시] " + person.name : person.name;
   const id = person.mock ? person.id : "•••" + (person.id.length > 3 && !person.id.includes(":") ? person.id.slice(-3) : "");
   return name + (person.dept ? " · " + person.dept : "") + " (" + id + ")";
 }
