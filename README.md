@@ -66,12 +66,14 @@ npm run dev        # http://localhost:3000
 | 메서드 · 경로 | 하는 일 |
 |---|---|
 | `POST /api/upload` (form `file`) | 사진 → 비공개 버킷, `{ path, hash, url, duplicate, existingReceiptId }` |
+| `POST /api/analyze` (`{ path }`) | 업로드한 사진을 AI로 읽기 → `AnalyzeResponse` (항목, 신뢰도, 비용처리 금액, 지역, 검증 결과). 못 읽으면 `ok: false` + 빈 항목 |
 | `GET /api/receipts?employeeId=&month=YYYY-MM&status=` | 목록 (`ReceiptRow[]`, 사진은 10분 서명 URL) |
 | `POST /api/receipts` (`ReceiptCreate`) | 등록 + 동반 인원 + 변경 이력 |
 | `GET/PATCH/DELETE /api/receipts/:id` | 조회 / 수정(값이 바뀌면 검증 상태 초기화) / 삭제(사진 포함) |
 | `GET /api/accounts` | 계정과목 > 세부계정 2단 목록 |
 | `GET /api/lookup/employees?q=` · `/api/lookup/projects?q=` | 제공 API 프록시. URL이 없으면 `mock: true` 임시 목록 |
 | `GET /api/health` | DB 테이블 행 수·버킷 확인 |
+| `GET /api/verify/:id` | 사원 입력 · AI 판독(`ai_raw`) · ERP 전표 대조 → `VerifyResult`(+`voucherNo`). `validation_results`에 저장하고 `verify_status`를 match/warn/mismatch로 바꿈 (검증 확인된 건은 유지). 판정 기준은 `ai/match.py`와 같음: 금액 1원 차이도 불일치, 거래처·사업자번호 차이는 참고 |
 
 ### AI 호출 (한곳에 모음: `frontend/lib/ai.ts`)
 
@@ -83,6 +85,20 @@ npm run dev        # http://localhost:3000
 | 사내 로컬 LLM 시연 (15시 키 배포 후, 사내 Wi-Fi 노트북에서만) | `AI_PROVIDER=openai`, `AI_BASE_URL=http://192.168.51.238/llm/v1`, `AI_API_KEY=sk-student-...`, `AI_MODEL=qwen3.5:27b` |
 
 사내 LLM은 GPU 1장이라 개발 중에는 쓰지 않고 최종 시연 때만 쓴다.
+
+### 전표 검증 화면 (`/w/verify`)
+
+ERP 전표 엑셀 1개와 영수증 원본(PDF, PPTX, XLSX) 여러 개를 올려 한 번에 검증한다. 실제 영수증을 외부에 올리지 않도록 검증 엔진은 노트북에서 실행한다.
+
+```bash
+# 터미널 1: 검증 엔진 (루트 .env에 VLM_PROVIDER와 키 필요)
+cd ai && uvicorn api:app --port 8000
+# 터미널 2: 웹
+cd frontend && npm run dev     # http://localhost:3000/w/verify
+```
+
+- 엔진 주소를 바꾸려면 `frontend/.env.local`에 `NEXT_PUBLIC_VERIFY_API_URL`을 넣는다
+- 엔진이 꺼져 있으면(배포 주소 포함) 안내와 지어낸 예시 결과를 보여준다
 
 ## 협업 규칙
 
