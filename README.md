@@ -33,6 +33,12 @@
 
 폴더는 첫 파일을 넣을 때 만들면 됩니다.
 
+## 배포
+
+- 서비스 주소: https://ax-hackathon-2026.vercel.app (로그인 없이 열림)
+- 상태 확인: https://ax-hackathon-2026.vercel.app/api/health
+- Vercel: Root Directory `frontend`, main에 머지하면 자동 재배포. 환경변수 `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, AI 키
+
 ## 시작하기
 
 ```bash
