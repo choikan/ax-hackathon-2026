@@ -12,10 +12,10 @@
 
 | 이름 | GitHub | 역할 | 담당 폴더 |
 |---|---|---|---|
-| 최수안 (팀장) | @choikan | A · 인프라·통합: Next.js·Supabase 세팅, DB·seed, 배포, 공통 타입, 머지·제출 | `frontend/lib`, `frontend/app/api/{upload,receipts,lookup}`, `backend/` |
-| | | B · 모바일: 촬영 → 자동 입력 → 확인 → 등록, 동반 인원·계정과목·프로젝트 선택 | `frontend/app/m` |
-| | | C · AI·검증: 추출 프롬프트, 금액·부가세·사업자번호 규칙, 전표 비교, 지역 추출 | `ai/`, `frontend/lib/{rules,compare,region}.ts`, `frontend/app/api/{analyze,verify}` |
-| | | D · 웹·발표: 첫 화면, 사원 내역·엑셀, 관리자 비교·검증 확인, 디자인, 발표자료 | `frontend/app/page.tsx`, `frontend/app/w`, `frontend/app/api/{confirm,export}`, `docs/demo.md` |
+| 최수안 | @choikan | A · 인프라·통합: Next.js·Supabase 세팅, DB·seed, 배포, 공통 타입, PR 머지·통합 테스트 | `frontend/lib`, `frontend/app/api/{upload,receipts,lookup}`, `backend/` |
+| 이소민 | | B · 모바일: 촬영 → 자동 입력 → 확인 → 등록, 동반 인원·계정과목·프로젝트 선택 | `frontend/app/m` |
+| 김유진 (팀장) | | C · AI·검증 + 팀장(제출 폼): 추출 프롬프트, 금액·부가세·사업자번호 규칙, 전표 비교, 지역 추출 | `ai/`, `frontend/lib/{rules,compare,region}.ts`, `frontend/app/api/{analyze,verify}` |
+| 이자은 | | D · 웹·발표: 첫 화면, 사원 내역·엑셀, 관리자 비교·검증 확인, 디자인, 발표자료 | `frontend/app/page.tsx`, `frontend/app/w`, `frontend/app/api/{confirm,export}`, `docs/demo.md` |
 
 자세한 분담과 시간표는 [`docs/spec.md`](docs/spec.md) 8·9절.
 
