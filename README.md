@@ -66,6 +66,17 @@ npm run dev        # http://localhost:3000
 | `GET /api/lookup/employees?q=` · `/api/lookup/projects?q=` | 제공 API 프록시. URL이 없으면 `mock: true` 임시 목록 |
 | `GET /api/health` | DB 테이블 행 수·버킷 확인 |
 
+### AI 호출 (한곳에 모음: `frontend/lib/ai.ts`)
+
+`visionJson({ prompt, imageBase64, mimeType, schema })` → JSON. 모델 교체는 `.env`만 바꾼다.
+
+| 상황 | `.env` |
+|---|---|
+| 개발·배포 (지금 쓰는 AI) | `OPENAI_API_KEY` 또는 `ANTHROPIC_API_KEY` (+ 필요하면 `AI_MODEL`) |
+| 사내 로컬 LLM 시연 (15시 키 배포 후, 사내 Wi-Fi 노트북에서만) | `AI_PROVIDER=openai`, `AI_BASE_URL=http://192.168.51.238/llm/v1`, `AI_API_KEY=sk-student-...`, `AI_MODEL=qwen3.5:27b` |
+
+사내 LLM은 GPU 1장이라 개발 중에는 쓰지 않고 최종 시연 때만 쓴다.
+
 ## 협업 규칙
 
 1. `main`은 항상 시연 가능한 상태로 둔다.
