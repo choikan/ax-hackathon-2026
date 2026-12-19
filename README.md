@@ -37,6 +37,7 @@
 
 - 서비스 주소: https://ax-hackathon-2026.vercel.app (로그인 없이 열림)
 - 상태 확인: https://ax-hackathon-2026.vercel.app/api/health
+- 제출물 정리(발표 자료·시연 영상 링크 포함): [`docs/submission.md`](docs/submission.md)
 - Vercel: Root Directory `frontend`, main에 머지하면 자동 재배포. 환경변수 `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, AI 키
 
 ## 시작하기
