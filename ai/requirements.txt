@@ -1,0 +1,10 @@
+fastapi
+uvicorn
+python-multipart
+openpyxl
+pymupdf
+python-pptx
+pillow
+openai
+python-dotenv
+google-genai
