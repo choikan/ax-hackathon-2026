@@ -62,6 +62,28 @@ test("OCR 결과에 섞인 카드 정보와 허용하지 않은 필드를 무시
   assert.equal(result.draft.approvalNo, "00123456");
   assert.ok(!("cardNumber" in result.draft) && !("cardHolder" in result.draft));
 });
+test("지역은 판독값을 받아 저장 본문에 넣고, 없으면 빈칸", async (t) => {
+  let sent: Record<string, unknown> = {};
+  const mock = t.mock.method(globalThis, "fetch", async () => response({ fields: draft, regionCity: "청주시" }));
+  const { region } = await recognize(ref);
+  assert.equal(region, "청주시");
+  mock.mock.mockImplementation(async (_url: unknown, init?: RequestInit) => {
+    sent = JSON.parse(String(init?.body));
+    return response({ id: "test" });
+  });
+  await save({
+    ...ref,
+    ...fields(draft),
+    employeeId: "001",
+    projectId: "P",
+    accountCode: "A",
+    companions: [],
+    regionCity: region,
+  });
+  assert.equal(sent.regionCity, "청주시");
+  mock.mock.mockImplementation(async () => response({ fields: draft, regionCity: null }));
+  assert.equal((await recognize(ref)).region, "");
+});
 test("팀 계정과목·사원·프로젝트 구조와 저장 본문", async (t) => {
   t.mock.method(globalThis, "fetch", async (url: string, init: RequestInit) => {
     if (url === "/api/accounts")

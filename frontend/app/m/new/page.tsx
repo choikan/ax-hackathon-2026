@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { protect, sensitive, type MaskedPhoto } from "../privacy";
+import { sensitive } from "../privacy";
 import { Photo, resize } from "../Photo";
 import { People, guestLabel, employeeLabel } from "../People";
 import {
@@ -98,13 +98,14 @@ function Select({
 
 export default function MobileReceipt() {
   const [step, setStep] = useState(0);
-  const [photo, setPhoto] = useState<MaskedPhoto>();
+  const [photo, setPhoto] = useState<HTMLCanvasElement>();
   const [version, bump] = useState(0);
   const [preview, setPreview] = useState("");
   const [file, setFile] = useState<Upload>();
   const [busy, setBusy] = useState("");
   const [error, setError] = useState("");
   const [draft, setDraft] = useState<Draft>(empty);
+  const [region, setRegion] = useState("");
   const [uncertain, setUncertain] = useState<Key[]>([]);
   const [auto, setAuto] = useState(false);
   // 사람 확인: AI가 채운 원래 값과, 사원이 "맞아요"를 누른 칸. 수정한 칸은 확인한 것으로 본다.
@@ -164,16 +165,7 @@ export default function MobileReceipt() {
     setBusy("사진 준비 중…");
     setError("");
     try {
-      const resized = await resize(selected);
-      setBusy("기기에서 카드 정보를 가리고 있어요…");
-      try {
-        setPhoto(await protect(resized));
-      } catch {
-        setError(
-          "개인정보 검사를 완료하지 못해 전송을 차단했어요. 영수증을 밝은 곳에서 똑바로 다시 찍어 주세요.",
-        );
-        return;
-      }
+      setPhoto(await resize(selected));
       bump((v) => v + 1);
     } catch {
       setError("사진을 열 수 없어요. 25MB 이하의 JPG 또는 PNG 사진을 선택해 주세요.");
@@ -203,6 +195,7 @@ export default function MobileReceipt() {
         setAiDraft(ai.draft);
         setChecked([]);
         setUncertain(ai.uncertain);
+        setRegion(ai.region);
         setAuto(true);
       } catch {
         setAuto(false);
@@ -210,6 +203,7 @@ export default function MobileReceipt() {
         setChecked([]);
         setDraft(empty);
         setUncertain([]);
+        setRegion("");
       }
       go(1);
     } catch (e) {
@@ -237,6 +231,7 @@ export default function MobileReceipt() {
         subAccountCode: sub || undefined,
         projectId: project,
         companions: guests,
+        regionCity: region.trim() || undefined,
         // AI 원래 값과 사원 확인 기록. 카드 정보는 recognize()에서 이미 걸러진 값만 남는다.
         aiRaw: aiDraft
           ? {
@@ -432,7 +427,7 @@ export default function MobileReceipt() {
           <svg viewBox="0 0 24 24" aria-hidden="true">
             <path d="M12 2 3 6v6q0 6 9 10 9-4 9-10V6zM8 12l3 3 5-6" />
           </svg>
-          사진 전송 전 기기에서 카드 정보를 가려요.
+          카드번호와 소유자 이름은 읽거나 글자로 저장하지 않아요.
         </aside>
       )}
       {step === 1 && (
@@ -470,7 +465,7 @@ export default function MobileReceipt() {
             <details>
               <summary>영수증 사진 보기</summary>
               {/* eslint-disable-next-line @next/next/no-img-element -- 기기에서 생성한 비공개 blob */}
-              <img src={preview} alt="가림 처리 후 업로드한 영수증" />
+              <img src={preview} alt="업로드한 영수증" />
             </details>
             {auto && (
               <p className={s.reviewNote} role="status">
@@ -478,6 +473,19 @@ export default function MobileReceipt() {
               </p>
             )}
             {keys.slice(0, 4).map(field)}
+            <label>
+              지역 (시·군)
+              <input
+                type="text"
+                autoComplete="off"
+                maxLength={20}
+                value={region}
+                placeholder="예: 청주시 (선택)"
+                onChange={(e) => {
+                  if (!sensitive(e.target.value)) setRegion(e.target.value);
+                }}
+              />
+            </label>
           </section>
           <section className={s.card}>
             <h2>
@@ -557,6 +565,10 @@ export default function MobileReceipt() {
                 </dd>
               </div>
             ))}
+            <div>
+              <dt>지역</dt>
+              <dd>{region.trim() || "미입력"}</dd>
+            </div>
             <div className={s.cost}>
               <dt>비용처리 금액</dt>
               <dd>{won(cost!)}</dd>
