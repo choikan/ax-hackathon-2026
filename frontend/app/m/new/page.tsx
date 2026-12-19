@@ -104,6 +104,9 @@ export default function MobileReceipt() {
   const [guests, setGuests] = useState<Guest[]>([]);
   const [accounts, setAccounts] = useState<Option[]>([]);
   const [projects, setProjects] = useState<Option[]>([]);
+  const [projectQuery, setProjectQuery] = useState("");
+  const [projectSearchMessage, setProjectSearchMessage] = useState("");
+  const [projectSearching, setProjectSearching] = useState(false);
   const [account, setAccount] = useState("");
   const [sub, setSub] = useState("");
   const [project, setProject] = useState("");
@@ -179,6 +182,18 @@ export default function MobileReceipt() {
       active = false;
     };
   }, [step, reload]);
+  async function searchProjects() {
+    const query = projectQuery.trim();
+    if (query.length < 2) { setProjectSearchMessage("프로젝트명 또는 번호를 두 글자 이상 입력하세요."); return; }
+    setProjectSearching(true);
+    setProjectSearchMessage("");
+    try {
+      const result = await lookup("projects", query);
+      setProjects(previous => [...new Map([...previous.filter(p => p.id === project), ...result].map(p => [p.id, p])).values()]);
+      setProjectSearchMessage(result.length ? `검색 결과 ${result.length}건` : "검색 결과가 없어요. 다른 검색어로 시도해 주세요.");
+    } catch { setProjectSearchMessage("프로젝트를 불러오지 못했어요. 다시 시도해 주세요."); }
+    finally { setProjectSearching(false); }
+  }
   function go(n: number) {
     setStep(n);
     setError("");
@@ -679,6 +694,12 @@ export default function MobileReceipt() {
               <Select label="세부계정" rows={parts} value={sub} change={setSub} />
             )}
             {projects.some((p) => p.mock) && <small>프로젝트는 임시 목록입니다.</small>}
+            <label>프로젝트명·번호 검색
+              <input value={projectQuery} maxLength={50} placeholder="두 글자 이상 입력" onChange={e => setProjectQuery(e.target.value)}
+                onKeyDown={e => { if (e.key === "Enter") { e.preventDefault(); if (!projectSearching) void searchProjects(); } }} />
+            </label>
+            <button type="button" className={s.secondary} onClick={searchProjects} disabled={projectSearching}>{projectSearching ? "검색 중…" : "프로젝트 검색"}</button>
+            {projectSearchMessage && <small role="status">{projectSearchMessage}</small>}
             <Select label="프로젝트" rows={projects} value={project} change={setProject} />
           </section>
           <div className={s.pair}>

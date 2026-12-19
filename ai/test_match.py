@@ -25,7 +25,7 @@ class Judge(unittest.TestCase):
             s, d, r = judge(R(**{k: None}), T())
             self.assertEqual((s, r), ("확인 필요", []), k)
     def test_no_vat_row_and_no_vat_printed(self):
-        self.assertEqual(judge(R(vat=None, supply=None), T(vat_row=None, vat=0, supply=None, cost=11000))[0], "일치")
+        self.assertEqual(judge(R(vat=None, supply=None), T(vat_row=None, vat=0, supply=None, cost=11000))[0], "확인 필요")
     def test_taxi(self):
         self.assertEqual(judge(R(vendor="카카오T"), T(sub="택시비", vat_row=None, vat=0, supply=None, cost=11000))[0], "일치")
     def test_vat_not_claimed_is_note(self):
@@ -37,18 +37,26 @@ class Judge(unittest.TestCase):
     def test_supply_not_printed(self):
         self.assertEqual(judge(R(supply=None), T())[0], "일치")
         self.assertEqual(judge(R(supply=None, vat=500), T(vat=500))[0], "확인 필요")
-    def test_biz_no_differs_is_note(self):
-        s, d, r = judge(R(biz_no="1111111119"), T()); self.assertEqual((s, d[0]["item"]), ("일치", "사업자번호"))
+    def test_biz_no_differs_needs_review(self):
+        s, d, r = judge(R(biz_no="1111111119"), T()); self.assertEqual((s, d[0]["item"]), ("확인 필요", "사업자번호"))
     def test_low_confidence_but_consistent(self):
         self.assertEqual(judge(R(total=11100, bag_fee=100, confidence="low"), T(cost=10100, supply=10100, total=11100))[0], "불일치")
     def test_bag_counted_twice(self):
         self.assertEqual(judge(R(total=11100, tax_free=100, bag_fee=100), T(cost=10100, supply=10100, total=11100))[0], "불일치")
     def test_year_misread(self):
-        self.assertEqual(judge(R(pay_date="2016-11-03"), T())[0], "일치")
+        self.assertEqual(judge(R(pay_date="2016-11-03"), T())[0], "확인 필요")
         self.assertNotEqual(judge(R(pay_date="2026-11-13"), T())[0], "일치")
     def test_misread(self): self.assertEqual(judge(R(supply=8000), T())[0], "확인 필요")
     def test_low_confidence(self): self.assertEqual(judge(R(supply=9999, vat=1001, confidence="low"), T())[0], "확인 필요")
-    def test_vendor_alias(self): self.assertEqual(judge(R(vendor="XYZ", biz_no=None), T())[0], "일치")
+    def test_vendor_alias(self):
+        self.assertEqual(judge(R(vendor="XYZ", biz_no=None), T())[0], "확인 필요")
+        self.assertEqual(judge(R(vendor="XYZ"), T())[0], "일치")
+    def test_unread_vendor_even_with_biz(self):
+        self.assertEqual(judge(R(vendor=None), T())[0], "확인 필요")
+    def test_unread_tax_free(self):
+        self.assertEqual(judge(R(tax_free=None), T())[0], "확인 필요")
+    def test_internal_sum_mismatch_even_when_erp_matches(self):
+        self.assertEqual(judge(R(tax_free=5000), T())[0], "확인 필요")
     def test_bizno(self): self.assertTrue(valid_biz_no("123-45-67891")); self.assertIsNone(valid_biz_no("1234567890"))
 
 class Match(unittest.TestCase):

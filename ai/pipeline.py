@@ -68,7 +68,7 @@ def _build(erp, units, reads):
             warnings.append(f"건별 합계 {info['sum_total']:,}원과 미지급금 합계 {info['payable_total']:,}원이 다릅니다")
         if not recs:
             warnings.append("올린 파일 중 이 전표번호의 영수증이 없습니다")
-            res, dup = [], []
+            res, dup = match_voucher([], info["txs"])
         else:
             res, dup = match_voucher(recs, info["txs"], unread=sum(1 for r in recs if r.get("error")))
             # 겹쳐 찍힌 사진에서 뒤쪽 영수증의 일부만 읽힌 조각. 같은 사진에 온전한 영수증이 있을 때만 제외하고 위치를 남긴다

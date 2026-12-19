@@ -1,3 +1,4 @@
+import { access, demoDepts, employeeScope } from '@/lib/access';
 import { modeNames, paymentOf } from '@/lib/domestic';
 import * as XLSX from 'xlsx';
 import { supabaseAdmin } from '@/lib/supabase';
@@ -125,7 +126,8 @@ function book(rows: ReceiptRow[], names: Names, depts: Depts, label: string) {
 
 const today = () => new Date(Date.now() + 9 * 3600 * 1000).toISOString().slice(0, 10).replace(/-/g, '');
 
-async function deptMap(): Promise<Depts> {
+async function deptMap(demo: boolean): Promise<Depts> {
+  if (demo) return demoDepts;
   if (!erpEnabled()) return {};
   try {
     return await erpDepts();
@@ -136,11 +138,13 @@ async function deptMap(): Promise<Depts> {
 
 /** GET /api/export?employeeId=&month=YYYY-MM → 입력목록 양식 엑셀 (DB에서 읽음) + 월말 합계 시트 */
 export async function GET(req: Request) {
+  const a = await access(req);
+  if (a instanceof Response) return a;
   try {
     const sp = new URL(req.url).searchParams;
     const db = supabaseAdmin();
     let q = db.from('receipts').select(RECEIPT_SELECT).order('paid_at', { ascending: true }).limit(5000);
-    const emp = sp.get('employeeId');
+    const emp = employeeScope(a) ?? sp.get('employeeId');
     if (emp) q = q.eq('employee_id', emp);
     const month = sp.get('month');
     if (month && /^\d{4}-\d{2}$/.test(month)) {
@@ -148,7 +152,7 @@ export async function GET(req: Request) {
       const next = m === 12 ? `${y + 1}-01-01` : `${y}-${String(m + 1).padStart(2, '0')}-01`;
       q = q.gte('paid_at', `${month}-01`).lt('paid_at', next);
     }
-    const [{ data, error }, { data: acc }, depts] = await Promise.all([q, db.from('accounts').select('code,name'), deptMap()]);
+    const [{ data, error }, { data: acc }, depts] = await Promise.all([q, db.from('accounts').select('code,name'), deptMap(a.mode === 'demo')]);
     if (error) throw error;
     const names: Names = { account: Object.fromEntries((acc ?? []).map((a: any) => [a.code, a.name])), project: {} };
     const rows = await Promise.all((data ?? []).map((r: any) => toApiRow(r)));
@@ -160,13 +164,34 @@ export async function GET(req: Request) {
 
 /** POST /api/export  body: { rows: ReceiptRow[], names, label? } → 화면에 보이는 행 그대로 (임시 데이터·필터 포함) */
 export async function POST(req: Request) {
+  const a = await access(req);
+  if (a instanceof Response) return a;
   try {
     const body = (await req.json().catch(() => null)) as { rows?: ReceiptRow[]; names?: Names; label?: string } | null;
     if (!body || !Array.isArray(body.rows)) return fail('내보낼 내역이 없어요.');
     if (!body.rows.length) return fail('내보낼 내역이 없어요. 월이나 부서를 다시 골라 주세요.');
     if (body.rows.length > 5000) return fail('한 번에 5,000건까지 내보낼 수 있어요.');
     const label = /^[\w가-힣-]{1,40}$/.test(body.label ?? '') ? body.label! : today();
-    return book(body.rows, { account: body.names?.account ?? {}, project: body.names?.project ?? {} }, await deptMap(), label);
+    if (a.mode === 'demo') return book(body.rows, { account: body.names?.account ?? {}, project: body.names?.project ?? {} }, await deptMap(true), label);
+    // 사내 환경에서는 클라이언트가 보낸 금액·직원 정보 대신 DB의 권한 있는 원본 행으로 출력한다.
+    const ids = [...new Set(body.rows.map(r => r.id))];
+    if (!ids.length || ids.some(id => typeof id !== 'string' || !/^[0-9a-f-]{36}$/i.test(id))) return fail('정상적인 내역을 골라 주세요.');
+    const db = supabaseAdmin();
+    const found: ReceiptRow[] = [];
+    for (let i = 0; i < ids.length; i += 100) {
+      let q = db.from('receipts').select(RECEIPT_SELECT).in('id', ids.slice(i, i+100));
+      const scope = employeeScope(a);
+      if (scope) q = q.eq('employee_id', scope);
+      const { data, error } = await q;
+      if (error) throw error;
+      found.push(...await Promise.all((data ?? []).map(toApiRow)));
+    }
+    if (found.length !== ids.length) return fail('다른 사원 내역 또는 삭제된 내역은 내보낼 수 없어요.', 403);
+    const { data: accounts, error } = await db.from('accounts').select('code,name');
+    if (error) throw error;
+    const order = new Map(ids.map((id, index) => [id, index]));
+    found.sort((x, y) => order.get(x.id)! - order.get(y.id)!);
+    return book(found, { account: Object.fromEntries((accounts ?? []).map(x => [x.code, x.name])), project: {} }, await deptMap(false), label);
   } catch (e) {
     return serverError(e);
   }

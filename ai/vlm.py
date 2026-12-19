@@ -50,7 +50,21 @@ def current():
     provider = os.getenv("VLM_PROVIDER") or "compat"
     return provider, os.getenv("VLM_MODEL") or DEFAULT_MODEL.get(provider)
 
+def approved_provider():
+    """실제 자료는 명시한 사내 LLM 주소에서만 판독한다. 데모 외부 호출은 별도 가상자료 테스트 허용 시만."""
+    mode = os.getenv("AX_VERIFY_MODE", "locked")
+    provider, _ = current()
+    if mode == "private":
+        base = (os.getenv("LLM_BASE_URL") or "").rstrip("/")
+        approved = (os.getenv("AX_APPROVED_LLM_BASE_URL") or "").rstrip("/")
+        return provider == "compat" and bool(base and base == approved and (os.getenv("LLM_KEY") or os.getenv("LLM_API_KEY")))
+    if mode == "demo":
+        return os.getenv("AX_ALLOW_SYNTHETIC_EXTERNAL_AI") == "1" and provider in ("openai", "gemini")
+    return False
+
 def read_image(path, hint=None):
+    if not approved_provider():
+        raise ValueError("승인된 AI 환경을 설정해 주세요.")
     provider, model = current()
     prompt = PROMPT + (f"\n참고 라벨(사용자가 적은 메모, 틀릴 수 있음): {hint}" if hint else "")
     mime = "image/jpeg"  # _b64가 항상 JPEG로 변환

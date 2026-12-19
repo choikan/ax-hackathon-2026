@@ -148,15 +148,21 @@ function json(input: unknown) {
   };
 }
 export async function upload(file: Blob): Promise<Upload> {
-  const body = new FormData();
-  body.append("file", file, "receipt.jpg");
-  body.append("fullReceipt", "1");
+  const mode = await request<{mode: "private" | "demo"}>("mode");
+  let init: RequestInit;
+  if (mode.mode === "demo") {
+    // HTTPS 공개 환경에서 원본은 기기 밖으로 전혀 전송하지 않는다.
+    const digest = await crypto.subtle.digest("SHA-256", await file.arrayBuffer());
+    const hash = Array.from(new Uint8Array(digest), b => b.toString(16).padStart(2, "0")).join("");
+    init = json({hash});
+  } else if (mode.mode === "private") {
+    const body = new FormData();
+    body.append("file", file, "receipt.jpg");
+    init = {method: "POST", body};
+  } else throw new Error("environment");
   const data = await request<Partial<Upload> & { path?: string; hash?: string; duplicate?: boolean }>(
     "upload",
-    {
-      method: "POST",
-      body,
-    },
+    init,
   );
   if (data.duplicate) throw new Error("409");
   const imagePath = data.imagePath || data.path,

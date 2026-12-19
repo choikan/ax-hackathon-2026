@@ -5,7 +5,8 @@ export function fail(message: string, status = 400) {
 }
 
 export function serverError(e: unknown) {
-  console.error(e);
+  // 오류 본문에는 원본 데이터/쿼리가 포함될 수 있어 로깅하지 않는다.
+  console.error('API processing failed', e instanceof Error ? e.name : 'unknown');
   const msg = e instanceof Error && e.message.startsWith('서버 설정 오류') ? e.message : '서버에서 처리하지 못했어요. 잠시 후 다시 시도해 주세요.';
   return NextResponse.json({ error: msg }, { status: 500 });
 }

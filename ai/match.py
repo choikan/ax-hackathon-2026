@@ -36,7 +36,7 @@ def to_int(v):
 def won(v): return "없음" if v is None else f"{v:,}원"
 
 def year_fixed(r, t):
-    """월·일은 같고 연도만 다르면 연도를 잘못 읽은 것으로 본다 (2026을 2016으로)"""
+    """월·일 및 총액이 같은 연도 차이는 매칭 후보로만 사용한다."""
     a, b = r.get("pay_date") or "", t.get("date") or ""
     return len(a) == len(b) == 10 and a[:4] != b[:4] and a[4:] == b[4:] and r.get("total") == t["total"]
 
@@ -55,18 +55,19 @@ def judge(r, t):
     vendor_ok = same_vendor(r, t) >= 0.5
     date_ok = bool(r.get("pay_date")) and r["pay_date"] == t.get("date")
     if year_fixed(r, t):
-        date_ok = True
-        notes.append(dict(item="결제일", erp=t["date"], receipt=r["pay_date"], reason="월·일이 같아 연도 판독 오류로 봄(참고)"))
+        unsure.append(dict(item="결제일", erp=t["date"], receipt=r["pay_date"], reason="연도가 다릅니다. 원본에서 결제연도를 확인하세요"))
     tvat, tsup = t["vat"] or 0, to_int(t.get("supply"))
 
     if total is None:
         return "확인 필요", [dict(item="결제금액", erp=t["total"], receipt=None, reason="영수증 금액 판독 불가")], []
 
     if not r.get("pay_date"): unsure.append(dict(item="결제일", erp=t.get("date"), receipt=None, reason="영수증 날짜 판독 불가"))
-    elif t.get("date") and not date_ok: diffs.append(dict(item="결제일", erp=t["date"], receipt=r["pay_date"]))
-    if not vendor_ok:
-        # 카드사 가맹점명과 ERP 거래처명은 표기가 자주 다름. 금액과 날짜가 맞으면 오류로 세지 않음
-        notes.append(dict(item="거래처", erp=t["vendor"], receipt=r.get("vendor"), reason="표기 차이(참고)"))
+    elif not t.get("date"): unsure.append(dict(item="결제일", erp=None, receipt=r["pay_date"], reason="전표 결제일을 확인할 수 없음"))
+    elif not date_ok and not year_fixed(r, t): diffs.append(dict(item="결제일", erp=t["date"], receipt=r["pay_date"]))
+    if not r.get("vendor") or not t.get("vendor"):
+        unsure.append(dict(item="거래처", erp=t.get("vendor"), receipt=r.get("vendor"), reason="거래처 판독 또는 전표 값이 없음"))
+    elif not vendor_ok:
+        unsure.append(dict(item="거래처", erp=t["vendor"], receipt=r.get("vendor"), reason="거래처가 다르고 동일 사업자번호 등 연결 근거가 부족합니다"))
     if total != t["total"]:
         diffs.append(dict(item="결제금액", erp=t["total"], receipt=total, gap=t["total"] - total))
 
@@ -76,10 +77,10 @@ def judge(r, t):
         notes.append(dict(item="과세 공급가액", receipt=supply, reason="영수증에 없어 총액에서 부가세를 빼 계산함"))
     rb, tb = valid_biz_no(r.get("biz_no")), valid_biz_no(t.get("biz_no"))
     if rb and tb and rb != tb:
-        notes.append(dict(item="사업자번호", erp=tb, receipt=rb, reason="영수증과 전표의 사업자번호가 다름(참고)"))
+        unsure.append(dict(item="사업자번호", erp=tb, receipt=rb, reason="영수증과 전표의 사업자번호가 다릅니다"))
     new_vat = None      # 권장할 부가세. 근거가 없으면 None
     if vat is None:
-        if t["vat_row"]: unsure.append(dict(item="부가세", erp=tvat, receipt=None, reason="영수증에 부가세가 없거나 읽을 수 없음"))
+        unsure.append(dict(item="부가세", erp=tvat if t["vat_row"] else None, receipt=None, reason="영수증에 부가세가 없거나 읽을 수 없음"))
     elif vat > 0 and not t["vat_row"]:
         # 전표가 부가세를 공제받지 않은 건. 간이과세자 등은 영수증에 부가세가 찍혀도 공제 대상이 아니라 오류로 세지 않는다
         notes.append(dict(item="부가세", erp=0, receipt=vat, reason="여객운송은 매입세액 불공제라 전표 부가세 0이 정상" if transit
@@ -101,7 +102,7 @@ def judge(r, t):
 
     # 영수증 안의 금액끼리 맞는지. 안 맞으면 잘못 읽었을 수 있다
     solid = False       # 세부 금액의 합이 총액과 맞고 부가세가 공급가액의 10%면 흐려도 제대로 읽은 것으로 본다
-    if vat is not None and supply is not None and diffs:
+    if vat is not None and supply is not None:
         rest = total - supply - vat - sum(r.get(k) or 0 for k in ("tax_free", "bag_fee", "service"))
         if rest and rest == -(r.get("bag_fee") or 0): rest = 0      # 봉투값이 과세·면세 금액에 이미 들어 있는 영수증
         solid = rest == 0 and vat > 0 and abs(vat - supply * 0.1) <= 1
@@ -111,10 +112,12 @@ def judge(r, t):
             notes.append(dict(item="기타 금액", receipt=rest, reason=f"단수할인 {won(-rest)}으로 추정"))
         elif rest:
             unsure.append(dict(item="영수증 합계", receipt=total, reason=f"영수증 세부 금액의 합이 총액과 {won(abs(rest))} 다름. 판독 오류 가능"))
-    if diffs and r.get("conflict"):
+    if r.get("tax_free") is None:
+        unsure.append(dict(item="면세 금액", receipt=None, reason="면세 금액을 판독하지 못했습니다"))
+    if r.get("conflict"):
         unsure.append(dict(item="판독", reason="두 번 읽은 값이 다름: " + ", ".join(
             f"{FIELDS[k]} {r.get(k)} / {v}" for k, v in r["conflict"].items())))
-    if diffs and r.get("confidence") == "low" and not solid:
+    if r.get("confidence") == "low" and not solid:
         unsure.append(dict(item="판독", reason="영수증이 흐리거나 잘려 판독 신뢰도가 낮음"))
     if not date_ok and not vendor_ok:
         unsure.append(dict(item="거래 연결", reason="금액만 같아 같은 거래인지 확신하기 어려움"))
@@ -123,7 +126,7 @@ def judge(r, t):
 
     src = " ".join(x for x in (r.get("source"), r.get("loc")) if x) or "영수증"
     for x in rec: x["text"] = f"전표행 {x['row']} {x['col']}: {won(x['from'])} → {won(x['to'])} (근거: {src})"
-    return ("확인 필요" if unsure else "불일치" if diffs else "일치"), diffs + unsure + notes, rec
+    return ("확인 필요" if unsure else "불일치" if diffs else "일치"), diffs + unsure + notes, [] if unsure else rec
 
 def _key(r): return (r.get("approval_no"), r.get("total"))
 
@@ -146,6 +149,7 @@ def match_voucher(receipts, txs, min_score=3.0, unread=0):
             status = "확인 필요"
             rows = ", ".join(str(txs[k]["cost_row"] or txs[k]["vat_row"]) for k in rivals)
             diffs.append(dict(item="거래 연결", reason=f"조건이 같은 전표 후보가 더 있음: {rows}"))
+            rec = []
         out.append(dict(receipt=i, tx=j, score=round(s, 2), status=status, diffs=diffs, recommend=rec))
 
     def add(i, j, item, reason): out.append(dict(receipt=i, tx=j, status="확인 필요", diffs=[dict(item=item, reason=reason)], recommend=[]))

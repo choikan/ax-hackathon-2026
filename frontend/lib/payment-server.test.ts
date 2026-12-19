@@ -4,6 +4,7 @@ import { toDbRow, toApiRow } from "./receipts";
 import { buildChecks, fromAi, fromReceipt, fromVoucher } from "./verify";
 import { POST } from "../app/api/export/route";
 import * as XLSX from "xlsx";
+process.env.AX_DATA_MODE = "demo";
 const entry = {
   vendor: "테스트상점",
   bizNo: "1234567891",
@@ -80,7 +81,7 @@ test("전체 이미지 분석은 승인 설정이 없으면 외부 호출 없이
     const network = t.mock.method(globalThis, "fetch", async () => {
       throw new Error("no network");
     });
-    assert.equal((await GET().json()).fullScan, false);
+    assert.equal((await (await GET(new Request("https://example.invalid/api/analyze"))).json()).fullScan, false);
     const body = new FormData();
     body.append("file", new Blob(["test"], { type: "image/jpeg" }), "test.jpg");
     const response = await POST(new Request("https://example.invalid/", { method: "POST", body }));
@@ -118,25 +119,31 @@ test("ERP 조직도 복합 ID와 프로젝트를 모바일에서 조회하고 �
   const { employeeLabel, lookup } = await import("../app/m/receipt");
   const employees = await import("../app/api/lookup/employees/route");
   const projects = await import("../app/api/lookup/projects/route");
-  const { ERP_API_URL, ERP_API_KEY } = process.env;
+  const { ERP_API_URL, ERP_API_KEY, AX_DATA_MODE, AX_PRIVATE_USERS_JSON } = process.env;
+  const password = "test-only-not-production-123456";
+  process.env.AX_DATA_MODE = "private";
+  process.env.AX_PRIVATE_USERS_JSON = JSON.stringify([{ username:"admin", password, role:"admin" }]);
+  const headers = { authorization: "Basic " + btoa("admin:" + password) };
   process.env.ERP_API_URL = "https://erp.invalid/";
   process.env.ERP_API_KEY = "test-only";
   try {
     t.mock.method(globalThis, "fetch", async (url: string | URL) => {
       const u = new URL(url, "https://app.invalid");
-      if (u.pathname === "/api/lookup/employees") return employees.GET(new Request(u));
-      if (u.pathname === "/api/lookup/projects") return projects.GET(new Request(u));
+      if (u.pathname === "/api/lookup/employees") return employees.GET(new Request(u, {headers}));
+      if (u.pathname === "/api/lookup/projects") return projects.GET(new Request(u, {headers}));
       if (u.pathname === "/org-chart")
         return Response.json([{ DeptSeq: 81, DeptName: "가상팀", employees: [{ EmpName: "가상인" }] }]);
       if (u.pathname === "/projects/search") return Response.json([{ PJTNo: "QA", PJTName: "시연" }]);
       throw Error("unexpected request");
     });
     const [person] = await lookup("employees", "가상");
-    assert.equal(person.id, "81:가상인");
+    assert.match(person.id, /^81:가\*\*-[a-f0-9]{8}$/);
     assert.equal(person.mock, false);
     assert.doesNotMatch(employeeLabel(person), /가상인/);
     assert.equal((await lookup("projects", "시연"))[0].id, "QA");
   } finally {
+    if (AX_DATA_MODE === undefined) delete process.env.AX_DATA_MODE; else process.env.AX_DATA_MODE = AX_DATA_MODE;
+    if (AX_PRIVATE_USERS_JSON === undefined) delete process.env.AX_PRIVATE_USERS_JSON; else process.env.AX_PRIVATE_USERS_JSON = AX_PRIVATE_USERS_JSON;
     if (ERP_API_URL === undefined) delete process.env.ERP_API_URL;
     else process.env.ERP_API_URL = ERP_API_URL;
     if (ERP_API_KEY === undefined) delete process.env.ERP_API_KEY;

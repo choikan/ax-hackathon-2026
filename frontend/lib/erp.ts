@@ -1,4 +1,5 @@
 import 'server-only';
+import { dataMode } from './access';
 import { searchPeople, type OrgPerson } from './employee-privacy';
 import type { EmployeeLookup, ProjectLookup } from './types';
 
@@ -10,7 +11,7 @@ import type { EmployeeLookup, ProjectLookup } from './types';
  *   ERP_API_KEY = 학생용 키 (X-API-Key 헤더)
  * 조직도에는 실제 직원 이름이 있으므로 서버 안에서만 쓰고, 응답에는 가린 이름만 넣는다 (employee-privacy.ts).
  */
-export const erpEnabled = () => !!(process.env.ERP_API_URL && process.env.ERP_API_KEY);
+export const erpEnabled = () => dataMode() === 'private' && !!(process.env.ERP_API_URL && process.env.ERP_API_KEY);
 
 async function erpGet(path: string, params: Record<string, string> = {}): Promise<any> {
   const u = new URL(path, process.env.ERP_API_URL!.replace(/\/?$/, '/'));

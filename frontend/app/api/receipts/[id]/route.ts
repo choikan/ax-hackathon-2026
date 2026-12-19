@@ -1,3 +1,4 @@
+import { access, canReadReceipt } from '@/lib/access';
 import { paymentError } from '@/lib/domestic';
 import { NextResponse } from 'next/server';
 import { BUCKET, supabaseAdmin } from '@/lib/supabase';
@@ -14,13 +15,15 @@ async function load(id: string) {
 }
 
 /** GET /api/receipts/:id */
-export async function GET(_: Request, { params }: Ctx) {
+export async function GET(req: Request, { params }: Ctx) {
+  const a = await access(req);
+  if (a instanceof Response) return a;
   try {
     const { id } = await params;
     if (!UUID.test(id)) return fail('잘못된 영수증 번호예요.', 404);
     const { data, error } = await load(id);
     if (error) throw error;
-    if (!data) return fail('영수증을 찾을 수 없어요.', 404);
+    if (!data || !canReadReceipt(a, data.employee_id)) return fail('영수증을 찾을 수 없어요.', 404);
     return NextResponse.json(await toApiRow(data));
   } catch (e) {
     return serverError(e);
@@ -29,6 +32,8 @@ export async function GET(_: Request, { params }: Ctx) {
 
 /** PATCH /api/receipts/:id  body: 바꿀 항목만 (companions를 보내면 통째로 교체) */
 export async function PATCH(req: Request, { params }: Ctx) {
+  const a = await access(req);
+  if (a instanceof Response) return a;
   try {
     const { id } = await params;
     if (!UUID.test(id)) return fail('잘못된 영수증 번호예요.', 404);
@@ -38,16 +43,18 @@ export async function PATCH(req: Request, { params }: Ctx) {
     if (problem) return fail(problem);
     const db = supabaseAdmin();
     const { data: before } = await load(id);
-    if (!before) return fail('영수증을 찾을 수 없어요.', 404);
+    if (!before || !canReadReceipt(a, before.employee_id)) return fail('영수증을 찾을 수 없어요.', 404);
+    if (before.verify_status === 'confirmed') return fail('검증 완료 내역은 수정·삭제할 수 없어요.', 409);
 
-    const patch = toDbRow({ ...body, imagePath: undefined, imageHash: undefined }, before);
-    if (Object.keys(patch).length) {
+    const patch = toDbRow({ ...body, employeeId: undefined, imagePath: undefined, imageHash: undefined }, before);
+    if (Object.keys(patch).length || body.companions) {
       // 값이 바뀌면 다시 검증해야 하므로 확인 상태를 되돌린다
-      const { error } = await db.from('receipts').update({ verify_status: 'unverified', ...patch }).eq('id', id);
+      const { data: updated, error } = await db.from('receipts').update({ verify_status: 'unverified', ...patch }).eq('id', id).neq('verify_status', 'confirmed').select('id').maybeSingle();
       if (error) {
         if (error.code === '23503') return fail('계정과목 또는 세부계정 값이 목록에 없어요.');
         throw error;
       }
+      if (!updated) return fail('검증 완료 내역은 수정할 수 없어요.', 409);
     }
     if (body.companions) {
       await db.from('receipt_companions').delete().eq('receipt_id', id);
@@ -58,7 +65,7 @@ export async function PATCH(req: Request, { params }: Ctx) {
       }
     }
     const { data: after } = await load(id);
-    await db.from('audit_logs').insert({ receipt_id: id, actor: body.actor ?? before.employee_id, action: 'update', before, after });
+    await db.from('audit_logs').insert({ receipt_id: id, actor: a.mode === 'demo' ? before.employee_id : a.actor, action: 'update', before, after });
     return NextResponse.json(await toApiRow(after));
   } catch (e) {
     return serverError(e);
@@ -66,17 +73,21 @@ export async function PATCH(req: Request, { params }: Ctx) {
 }
 
 /** DELETE /api/receipts/:id  (사진도 함께 삭제) */
-export async function DELETE(_: Request, { params }: Ctx) {
+export async function DELETE(req: Request, { params }: Ctx) {
+  const a = await access(req);
+  if (a instanceof Response) return a;
   try {
     const { id } = await params;
     if (!UUID.test(id)) return fail('잘못된 영수증 번호예요.', 404);
     const db = supabaseAdmin();
     const { data: before } = await load(id);
-    if (!before) return fail('영수증을 찾을 수 없어요.', 404);
-    const { error } = await db.from('receipts').delete().eq('id', id);
+    if (!before || !canReadReceipt(a, before.employee_id)) return fail('영수증을 찾을 수 없어요.', 404);
+    if (before.verify_status === 'confirmed') return fail('검증 완료 내역은 수정·삭제할 수 없어요.', 409);
+    const { data: removed, error } = await db.from('receipts').delete().eq('id', id).neq('verify_status', 'confirmed').select('id').maybeSingle();
     if (error) throw error;
-    if (!before.image_path.startsWith('manual/')) await db.storage.from(BUCKET).remove([before.image_path]);
-    await db.from('audit_logs').insert({ receipt_id: null, actor: before.employee_id, action: 'delete', before });
+    if (!removed) return fail('검증 완료 내역은 삭제할 수 없어요.', 409);
+    if (a.mode === 'private' && !before.image_path.startsWith('manual/')) await db.storage.from(BUCKET).remove([before.image_path]);
+    await db.from('audit_logs').insert({ receipt_id: null, actor: a.mode === 'demo' ? before.employee_id : a.actor, action: 'delete', before });
     return NextResponse.json({ ok: true });
   } catch (e) {
     return serverError(e);

@@ -1,7 +1,9 @@
+import { access, employeeScope } from '@/lib/access';
+import { validProof } from '@/lib/proof';
 import { randomUUID } from 'node:crypto';
 import { paymentError } from '@/lib/domestic';
 import { NextResponse } from 'next/server';
-import { supabaseAdmin } from '@/lib/supabase';
+import { BUCKET, supabaseAdmin } from '@/lib/supabase';
 import { fail, serverError } from '@/lib/http';
 import { companionRows, RECEIPT_SELECT, toApiRow, toDbRow } from '@/lib/receipts';
 import type { ReceiptCreate } from '@/lib/types';
@@ -13,10 +15,12 @@ export const runtime = 'nodejs';
  * 파라미터 없이 부르면 전체(관리자용). 최신순.
  */
 export async function GET(req: Request) {
+  const a = await access(req);
+  if (a instanceof Response) return a;
   try {
     const sp = new URL(req.url).searchParams;
     let q = supabaseAdmin().from('receipts').select(RECEIPT_SELECT).order('created_at', { ascending: false }).limit(500);
-    const emp = sp.get('employeeId');
+    const emp = employeeScope(a) ?? sp.get('employeeId');
     if (emp) q = q.eq('employee_id', emp);
     const status = sp.get('status');
     if (status) q = q.eq('verify_status', status);
@@ -36,9 +40,12 @@ export async function GET(req: Request) {
 
 /** POST /api/receipts  body: ReceiptCreate → 생성된 ReceiptRow */
 export async function POST(req: Request) {
+  const a = await access(req);
+  if (a instanceof Response) return a;
   try {
     const body = (await req.json().catch(() => null)) as ReceiptCreate | null;
     if (!body) return fail('요청 형식이 올바르지 않아요.');
+    if (employeeScope(a) && body.employeeId !== employeeScope(a)) return fail('본인 명의로만 등록할 수 있어요.', 403);
     const problem = paymentError(body);
     if (problem) return fail(problem);
     const manual = body.entryMode === 'manual' && !body.imagePath && !body.imageHash;
@@ -52,7 +59,16 @@ export async function POST(req: Request) {
       return fail('총 결제금액을 입력해 주세요.');
 
     const db = supabaseAdmin();
-    const row = { employee_id: 'demo-employee', ...toDbRow(body), ...(manual ? {verify_status:'warn'} : {}) };
+    if (!manual) {
+      if (!validProof(a, body.imagePath, body.imageHash)) return fail('본인 업로드 사진을 먼저 등록해 주세요.', 403);
+      if (a.mode === 'private') {
+        const parts = body.imagePath.split('/');
+        const name = parts.pop()!;
+        const { data: objects, error: storageError } = await db.storage.from(BUCKET).list(parts.join('/'), { search: name });
+        if (storageError || !objects?.some(o => o.name === name)) return fail('사진을 찾을 수 없어요.');
+      }
+    }
+    const row = { employee_id: 'demo-employee', ...toDbRow(body), ...(employeeScope(a) ? { employee_id: employeeScope(a) } : {}), ...(manual ? {verify_status:'warn'} : {}) };
     const { data, error } = await db.from('receipts').insert(row).select('id').single();
     if (error) {
       if (error.code === '23505') return fail('이미 등록된 영수증 사진이에요.', 409);
@@ -64,7 +80,7 @@ export async function POST(req: Request) {
       const { error: cErr } = await db.from('receipt_companions').insert(comps);
       if (cErr) throw cErr;
     }
-    await db.from('audit_logs').insert({ receipt_id: data.id, actor: row.employee_id, action: 'create', after: row });
+    await db.from('audit_logs').insert({ receipt_id: data.id, actor: a.mode === 'demo' ? row.employee_id : a.actor, action: 'create', after: row });
 
     const { data: full, error: fErr } = await db.from('receipts').select(RECEIPT_SELECT).eq('id', data.id).single();
     if (fErr) throw fErr;

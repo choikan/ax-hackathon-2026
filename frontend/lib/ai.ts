@@ -1,4 +1,5 @@
 import 'server-only';
+import { approvedScan } from './access';
 
 /**
  * AI 호출은 전부 이 파일을 거친다. 모델을 바꿀 때는 .env 만 고치면 된다.
@@ -50,6 +51,7 @@ export function parseJsonLoose(text: string): unknown {
 
 /** 이미지 1장 + 지시문 → JSON 객체. 실패하면 AiError (화면에서는 "직접 입력해 주세요") */
 export async function visionJson<T = unknown>(input: VisionJsonInput): Promise<T> {
+  if (!approvedScan()) throw new AiError('승인된 사내 AI 분석 설정이 필요해요.');
   const c = cfg();
   const signal = AbortSignal.timeout(input.timeoutMs ?? (c.isLocal ? 120_000 : 45_000));
   let text: string;

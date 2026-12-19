@@ -36,10 +36,12 @@
 
 ## 배포
 
+> 보안 패치 이후 공개 데모와 실제 사내 검증의 환경 변수를 분리해야 합니다. **[배포 필수 설정 및 확인 순서](docs/security-deployment.md)** 를 먼저 확인하세요. 미설정 시 데이터 API가 잠깁니다.
+
 - 서비스 주소: https://ax-hackathon-2026.vercel.app (로그인 없이 열림)
 - 상태 확인: https://ax-hackathon-2026.vercel.app/api/health
 - 제출물 정리(발표 자료·시연 영상 링크 포함): [`docs/submission.md`](docs/submission.md)
-- Vercel: Root Directory `frontend`, main에 머지하면 자동 재배포. 환경변수 `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, AI 키
+- Vercel: Root Directory `frontend`, main에 머지하면 자동 재배포. 공개 환경은 전용 DEMO DB 환경변수만 설정합니다. 사내 ERP/AI 키는 공개 배포에 넣지 마세요.
 
 ## 시작하기
 
