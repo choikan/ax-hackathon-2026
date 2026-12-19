@@ -37,7 +37,7 @@ export function MockBanner() {
   useEffect(() => setOn(isMock()), []);
   if (!on) return null;
   return (
-    <div className="ax-alert ax-alert-warning" style={{ margin: '0 32px' }}>
+    <div className="ax-alert ax-alert-warning ax-mock-banner">
       <strong>임시 데이터</strong>
       <span>화면 확인용 가짜 영수증이에요. 실제 등록 건이 아니에요.</span>
       <span style={{ flex: 1 }} />

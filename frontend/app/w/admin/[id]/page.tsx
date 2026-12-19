@@ -113,7 +113,7 @@ function Detail() {
           <span className="ax-muted">검증 확인된 영수증이에요</span>
         ) : (
           <>
-            <span className="ax-muted" style={{ fontSize: 13 }}>Enter 확인 · Z 확대 · Esc 목록</span>
+            <span className="ax-muted ax-kbd-hint" style={{ fontSize: 13 }}>Enter 확인 · Z 확대 · Esc 목록</span>
             <button className="ax-btn ax-btn-primary" onClick={confirmAndNext} disabled={busy}>{busy ? '처리 중' : '검증 확인 후 다음 건'}</button>
           </>
         )}
