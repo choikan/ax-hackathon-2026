@@ -1,3 +1,5 @@
+import { randomUUID } from 'node:crypto';
+import { paymentError } from '@/lib/domestic';
 import { NextResponse } from 'next/server';
 import { supabaseAdmin } from '@/lib/supabase';
 import { fail, serverError } from '@/lib/http';
@@ -37,12 +39,20 @@ export async function POST(req: Request) {
   try {
     const body = (await req.json().catch(() => null)) as ReceiptCreate | null;
     if (!body) return fail('요청 형식이 올바르지 않아요.');
+    const problem = paymentError(body);
+    if (problem) return fail(problem);
+    const manual = body.entryMode === 'manual' && !body.imagePath && !body.imageHash;
+    if (manual) {
+      const id = randomUUID();
+      body.imagePath = 'manual/' + id;
+      body.imageHash = 'manual-' + id;
+    }
     if (!body.imagePath || !body.imageHash) return fail('영수증 사진을 먼저 올려 주세요.');
     if (body.total === undefined || body.total === null || String(body.total) === '')
       return fail('총 결제금액을 입력해 주세요.');
 
     const db = supabaseAdmin();
-    const row = { employee_id: 'demo-employee', ...toDbRow(body) };
+    const row = { employee_id: 'demo-employee', ...toDbRow(body), ...(manual ? {verify_status:'warn'} : {}) };
     const { data, error } = await db.from('receipts').insert(row).select('id').single();
     if (error) {
       if (error.code === '23505') return fail('이미 등록된 영수증 사진이에요.', 409);
