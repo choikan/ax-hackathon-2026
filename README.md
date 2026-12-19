@@ -68,6 +68,7 @@ npm run dev        # http://localhost:3000
 |---|---|
 | `POST /api/upload` (form `file`) | 사진 → 비공개 버킷, `{ path, hash, url, duplicate, existingReceiptId }` |
 | `POST /api/analyze` (`{ path }`) | 업로드한 사진을 AI로 읽기 → `AnalyzeResponse` (항목, 신뢰도, 비용처리 금액, 지역, 검증 결과). 못 읽으면 `ok: false` + 빈 항목 |
+| `POST /api/receipts/:id/analyze` | 관리자 · AI 분석: 등록된 사진을 서버 AI(`AI_*`)로 읽어 `ai_raw`에 저장. 사원 입력값은 그대로, 휴대폰 자동 입력 기록은 `ai_raw.mobile`에 보존. 지역·해외 품목은 비어 있을 때만 채움 |
 | `GET /api/receipts?employeeId=&month=YYYY-MM&status=` | 목록 (`ReceiptRow[]`, 사진은 10분 서명 URL) |
 | `POST /api/receipts` (`ReceiptCreate`) | 등록 + 동반 인원 + 변경 이력 |
 | `GET/PATCH/DELETE /api/receipts/:id` | 조회 / 수정(값이 바뀌면 검증 상태 초기화) / 삭제(사진 포함) |

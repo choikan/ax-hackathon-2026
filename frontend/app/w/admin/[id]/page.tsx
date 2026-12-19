@@ -3,7 +3,7 @@ import Link from 'next/link';
 import { useParams, useRouter, useSearchParams } from 'next/navigation';
 import { Suspense, useCallback, useEffect, useState } from 'react';
 import type { FieldCheck, ReceiptRow, VerifyResult } from '@/lib/types';
-import { confirmReceipts, fetchNames, fetchReceipt, fetchReceipts, fetchVerify, type Names } from '../../_lib/data';
+import { analyzeReceipt, confirmReceipts, fetchNames, fetchReceipt, fetchReceipts, fetchVerify, type Names } from '../../_lib/data';
 import { bizNoText, bucketOf, maskName, ruleChecks, won, type Bucket } from '../../_lib/format';
 import { Badge, ImageModal, LoadError } from '../../_ui/parts';
 
@@ -36,6 +36,23 @@ function Detail() {
   const [error, setError] = useState('');
   const [zoom, setZoom] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [reading, setReading] = useState(false);
+  const [readMsg, setReadMsg] = useState('');
+
+  async function readWithAi() {
+    if (!r) return;
+    setReading(true);
+    setReadMsg('');
+    try {
+      const res = await analyzeReceipt(r.id);
+      if (!res.ok) setReadMsg(res.message ?? '영수증을 읽지 못했어요.');
+      else load();
+    } catch (e) {
+      setReadMsg((e as Error).message || 'AI를 부르지 못했어요. 잠시 뒤 다시 시도해 주세요.');
+    } finally {
+      setReading(false);
+    }
+  }
 
   const load = useCallback(() => {
     setError('');
@@ -111,7 +128,14 @@ function Detail() {
             <div className="ax-section-head">
               <h2 className="ax-h2 ax-grow">ERP 전표 비교</h2>
               {v && <span className="ax-muted">{bad ? `다른 항목 ${bad}개` : '모든 항목 일치'}</span>}
+              <button className="ax-btn ax-btn-secondary" onClick={readWithAi} disabled={reading || !r.imagePath}>
+                {reading ? 'AI가 읽는 중' : r.aiSource === 'web' ? 'AI로 다시 읽기' : 'AI로 사진 읽기'}
+              </button>
             </div>
+            {r.aiSource !== undefined && <p className="ax-muted" style={{ margin: '0 0 12px' }}>
+              AI 판독 출처: {r.aiSource === 'web' ? '서버 AI가 사진을 직접 읽은 값' : r.aiSource === 'mobile' ? '휴대폰 자동 입력 값 (사원이 칸마다 확인함)' : '없음'}
+            </p>}
+            {readMsg && <div className="ax-alert ax-alert-warning" style={{ marginBottom: 16 }}>{readMsg}</div>}
             {noVoucher && <div className="ax-alert ax-alert-warning" style={{ marginBottom: 16 }}><strong>전표 없음</strong><span>일치하는 ERP 전표가 없습니다. 승인번호·결제일·금액을 확인해 주세요.</span></div>}
             {v === null && <div className="ax-alert ax-alert-info" style={{ marginBottom: 16 }}>전표 비교 결과가 아직 없어요. 사원 입력 값과 규칙 검산만 보여 드려요.</div>}
             <div className="ax-table-wrap" style={{ maxHeight: 'none' }}>

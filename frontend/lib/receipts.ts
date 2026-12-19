@@ -80,6 +80,7 @@ export async function toApiRow(r: any): Promise<ReceiptRow> {
     projectId: r.project_id,
     regionCity: r.region_city,
     aiStatus: r.ai_status,
+    aiSource: r.ai_raw?.source === 'web' ? 'web' : r.ai_raw?.source === 'mobile' ? 'mobile' : null,
     verifyStatus: r.verify_status,
     companions,
     companionCount: companions.length,
