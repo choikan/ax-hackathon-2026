@@ -34,6 +34,10 @@ async function verify(_req: Request, { params }: { params: Promise<{ id: string 
     const v = pickVoucher(me, vouchers);
     const result = buildChecks(id, me, fromAi(r.ai_raw), v);
 
+    if (r.image_path?.startsWith('manual/')) {
+      result.checks.push({ field:'total', label:'영수증 증빙', status:'warn', message:'사진 없이 직접 등록한 거래입니다. 증빙을 확인해 주세요.' });
+      if (result.overall === 'ok') result.overall = 'warn';
+    }
     await db.from('validation_results').delete().eq('receipt_id', id);
     const { error: iErr } = await db.from('validation_results').insert(
       result.checks.map((c) => ({

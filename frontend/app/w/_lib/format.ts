@@ -46,9 +46,9 @@ export type RuleLine = { label: string; ok: boolean | null; detail: string };
 export function ruleChecks(f: Partial<ReceiptFields>): RuleLine[] {
   const has = (n?: number) => typeof n === 'number' && !Number.isNaN(n);
   const out: RuleLine[] = [];
-  if (has(f.total) && has(f.taxableSupply)) {
-    const sum = (f.taxableSupply ?? 0) + (f.vat ?? 0) + (f.taxFree ?? 0);
-    out.push({ label: '합계', ok: sum === f.total, detail: sum === f.total ? '공급가액 + 부가세 + 면세 = 총액' : `공급가액 + 부가세 + 면세 = ${won(sum)}원, 총액 ${won(f.total)}원과 ${won(Math.abs((f.total ?? 0) - sum))}원 차이` });
+  if (has(f.total) && has(f.taxableSupply) && has(f.vat) && has(f.taxFree)) {
+    const sum = (f.taxableSupply ?? 0) + (f.vat ?? 0) + (f.taxFree ?? 0) + (f.deposit ?? 0);
+    out.push({ label: '합계', ok: sum === f.total, detail: sum === f.total ? '공급가액 + 부가세 + 면세·보증금 = 총액' : `공급가액 + 부가세 + 면세·보증금 = ${won(sum)}원, 총액 ${won(f.total)}원과 ${won(Math.abs((f.total ?? 0) - sum))}원 차이` });
   } else out.push({ label: '합계', ok: null, detail: '금액이 비어 있어 계산하지 못했어요' });
   if (f.isForeign) out.push({ label: '부가세 10%', ok: true, detail: '해외 영수증: 부가세 0, 전액 비용처리' });
   else if (has(f.taxableSupply)) {

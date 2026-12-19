@@ -1,6 +1,7 @@
 // 공통 타입 (docs/spec.md 3절) — 병렬 작업의 계약. 바꾸면 팀에 먼저 알린다.
 
-export type ReceiptFields = {
+import type { Payment } from './domestic';
+export type ReceiptFields = Payment & {
   bizNo: string; // 사업자등록번호 10자리, 하이픈 없이
   vendor: string; // 거래처
   paidAt: string; // YYYY-MM-DD
@@ -40,8 +41,9 @@ export type Companion =
 
 /** POST /api/receipts 요청 본문 */
 export type ReceiptCreate = Partial<ReceiptFields> & {
-  imagePath: string; // POST /api/upload 응답의 path
-  imageHash: string; // POST /api/upload 응답의 hash
+  entryMode?: "manual";
+  imagePath?: string; // 직접 입력한 미첨부 건은 서버에서 식별자 생성
+  imageHash?: string; // POST /api/upload 응답의 hash
   employeeId?: string; // 데모 기본 'demo-employee'
   accountCode?: string; // 계정과목 code (GET /api/accounts)
   subAccountCode?: string; // 세부계정 code

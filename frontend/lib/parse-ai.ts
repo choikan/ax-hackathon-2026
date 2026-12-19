@@ -10,6 +10,14 @@ function amount(v: unknown): number | undefined {
   return /^-?\d+(\.\d+)?$/.test(s) ? Number(s) : undefined;
 }
 
+function domesticWon(v: unknown, deduction = false) {
+  const s = text(v)?.normalize('NFKC').replace(/[\s₩원]/g, '').replace(/−/g, '-');
+  if (!s || !/^-?(?:[0-9]+|[0-9]{1,3}(?:,[0-9]{3})+)$/.test(s)) return undefined;
+  const n = Number(s.replace(/,/g, ''));
+  const value = deduction ? Math.abs(n) : n;
+  return Number.isInteger(value) && value >= 0 && value <= 2147483647 ? value : undefined;
+}
+
 function date(v: unknown): string | undefined {
   const m = text(v)?.match(/^(\d{4})[-./년]\s*(\d{1,2})[-./월]\s*(\d{1,2})/);
   if (!m) return undefined;
@@ -26,6 +34,7 @@ export function normalizeAi(raw: unknown): AiResult {
 
   const bizNo = text(f.bizNo)?.replace(/\D/g, '');
   const isForeign = f.isForeign === true;
+  const points = domesticWon(f.pointsUsed, true);
   const all: Partial<ReceiptFields> = {
     bizNo: bizNo?.length === 10 ? bizNo : undefined,
     vendor: text(f.vendor),
@@ -35,6 +44,14 @@ export function normalizeAi(raw: unknown): AiResult {
     taxableSupply: amount(f.taxableSupply),
     taxFree: amount(f.taxFree),
     vat: isForeign ? 0 : amount(f.vat),
+    ...(!isForeign && {
+      pointsUsed: points,
+      pointMode: points ? (f.pointMode === 'split' || f.pointMode === 'discount' ? f.pointMode : 'review')
+        : points == null && (f.pointMode === 'review' || f.pointMode === 'split' || f.pointMode === 'discount' || f.pointsUsed != null) ? 'review' : undefined,
+      cardPaid: domesticWon(f.cardPaid),
+      couponDiscount: domesticWon(f.couponDiscount, true),
+      deposit: domesticWon(f.deposit),
+    }),
     address: text(f.address),
     isForeign,
     currency: text(f.currency)?.toUpperCase(),
