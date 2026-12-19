@@ -5,6 +5,7 @@ import { sensitive } from "../privacy";
 import { scanReceipt } from "../scan";
 import { decode, jpeg } from "../preprocess";
 import { checked, confirmLabels, requiredChecks, type ConfirmKey, type Marks } from "../confirm";
+import { ReceiptMark } from "../../ReceiptMark";
 import { People, guestLabel } from "../People";
 import {
   empty,
@@ -340,6 +341,7 @@ export default function MobileReceipt() {
           <input
             id={"entry-" + k}
             aria-label={labels[k]}
+            data-money={money.has(k) || undefined}
             onClick={() => mark(k)}
             onKeyDown={(e) => {
               if (e.key === "Enter") {
@@ -470,8 +472,8 @@ export default function MobileReceipt() {
       )}
       {step === 0 && (
         <section className={`${s.card} ${s.bottom}`}>
-          <h1>영수증을 어떻게 등록할까요?</h1>
-          <span className={s.grow} />
+          <h1>등록 방법 선택</h1>
+          <div className={s.grow}><ReceiptMark /></div>
           {cameraButton}
           <button type="button" className={s.secondary} onClick={() => manual()} disabled={!!busy}>
             <svg viewBox="0 0 24 24" aria-hidden="true">
@@ -500,7 +502,7 @@ export default function MobileReceipt() {
               requestAnimationFrame(() =>
                 document
                   .getElementById("entry-" + k)
-                  ?.scrollIntoView({ block: "center", behavior: "smooth" }),
+                  ?.scrollIntoView({ block: "center", behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" }),
               );
             } else if (!person) setError("조직도에서 등록 사원을 선택해 주세요.");
             else if (!account || (parts.length > 0 && !sub) || !project)
@@ -522,7 +524,7 @@ export default function MobileReceipt() {
         >
           <section className={s.card}>
             <h1>{auto ? "AI 스캔 결과" : "직접 입력"}</h1>
-            <p className={s.hint}>{message}</p>
+            {message && <p className={s.hint} role="status">{message}</p>}
             {preview && (
               <button type="button" className={s.thumbButton} onClick={() => setZoom(true)} aria-label="촬영한 영수증 크게 보기">
                 {/* eslint-disable-next-line @next/next/no-img-element -- local preview */}
@@ -539,7 +541,8 @@ export default function MobileReceipt() {
               <progress aria-label="확인 완료" value={needed.length - pending.length} max={needed.length} />
               <small>입력란이나 오른쪽 원을 터치해 확인</small>
             </div>
-            {basicKeys.slice(0, 4).map(field)}
+            <h2>거래 정보</h2>
+            <div className={s.identity}>{basicKeys.slice(0, 4).map(field)}</div>
             <div className={s.field}>
               <label htmlFor="entry-regionCity" className={s.fieldTitle}>지역 (시·군, 선택)</label>
               <div className={s.entry}>
@@ -729,6 +732,9 @@ export default function MobileReceipt() {
       {step === 2 && person && (
         <section className={s.card}>
           <h1>등록 전 최종 확인</h1>
+          <button className={`${s.primary} ${s.register}`} disabled={!!busy || (!!review && !accepted)} onClick={register}>
+            {review ? "확인 필요로 등록" : "확인 후 등록"}
+          </button>
           <p className={s.hint}>
             {photo
               ? "가리지 않은 영수증 사진을 비공개로 첨부합니다."
@@ -789,9 +795,6 @@ export default function MobileReceipt() {
               금액을 대조했고 재무팀 확인 대상으로 등록합니다.
             </label>
           )}
-          <button className={s.primary} disabled={!!busy || (!!review && !accepted)} onClick={register}>
-            {review ? "확인 필요로 등록" : "확인 후 등록"}
-          </button>
           <button className={s.secondary} disabled={!!busy} onClick={() => go(1)}>
             수정하기
           </button>
@@ -806,14 +809,18 @@ export default function MobileReceipt() {
               {draft.vendor} · {won(Number(draft.total))}
             </p>
           </div>
-          <a className={s.primary} href="/m/new">
+          <a className={s.primary} href="/w/employee">등록 내역 확인</a>
+          <a className={s.secondary} href="/m/new">
             새 영수증 등록
           </a>
         </section>
       )}
       {zoom && preview && (
-        <div className={s.backdrop} onClick={() => setZoom(false)}>
-          <div className={s.modal} role="dialog" aria-modal="true" aria-label="영수증 원본" onClick={(e) => e.stopPropagation()}>
+        <dialog className={s.modal} aria-label="영수증 원본"
+          ref={(node) => { if (node && !node.open) node.showModal(); }}
+          onCancel={() => setZoom(false)}
+          onClick={(e) => { if (e.target === e.currentTarget) setZoom(false); }}>
+          <div className={s.modalContent}>
             <div className={s.modalHead}>
               <h2>영수증 원본</h2>
               <button type="button" className={s.secondary} onClick={() => setZoom(false)}>닫기</button>
@@ -821,7 +828,7 @@ export default function MobileReceipt() {
             {/* eslint-disable-next-line @next/next/no-img-element -- local preview */}
             <img src={preview} alt="기기에서 확인하는 영수증 전체" />
           </div>
-        </div>
+        </dialog>
       )}
       {busy && (
         <div className={s.busy} role="status">

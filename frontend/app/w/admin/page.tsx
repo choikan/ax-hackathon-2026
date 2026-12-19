@@ -1,4 +1,5 @@
 'use client';
+import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { Suspense, useCallback, useEffect, useMemo, useState } from 'react';
 import type { ReceiptRow } from '@/lib/types';
@@ -95,27 +96,26 @@ function AdminInbox() {
 
   return (
     <div className="ax-stack">
-      <div className="ax-section-head" style={{ borderBottom: 0, paddingBottom: 0, marginBottom: 0 }}>
+      <div className="ax-page-head">
         <h1 className="ax-h1 ax-grow">관리자 검토함</h1>
         {rows && (
           <span className="ax-muted ax-num">
-            남은 확인 {remaining}건{stats.count ? ` · 이번 검토 ${stats.count}건 처리, 건당 평균 ${stats.avg}초` : ''}
+            검토 대기 <strong className="ax-strong">{remaining}건</strong>{stats.count ? ` · 이번 검토 ${stats.count}건 처리, 건당 평균 ${stats.avg}초` : ''}
           </span>
         )}
       </div>
       {error && <LoadError message={error} onRetry={load} />}
-      <StatusBar
-        title="전체"
-        total={rows ? rows.length : null}
-        active={tab}
-        onPick={selectTab}
-        parts={TABS.map((t) => ({ ...t, count: count[t.key], tone: TONE[t.key] }))}
-      />
       <section className="ax-panel">
-        <div className="ax-section-head">
-          <h2 className="ax-h2">{TABS.find((t) => t.key === tab)?.label} {rows ? `${count[tab]}건` : ''}</h2>
-          <span className="ax-grow" />
-          {notice && <span className="ax-muted">{notice}</span>}
+        <StatusBar
+          title="전체"
+          total={rows ? rows.length : null}
+          active={tab}
+          onPick={selectTab}
+          parts={TABS.map((t) => ({ ...t, count: count[t.key], tone: TONE[t.key] }))}
+        />
+        <div className="ax-section-head ax-inbox-tools">
+          <h2 className="ax-h2 ax-grow">{TABS.find((t) => t.key === tab)?.label} 내역</h2>
+          {notice && <span role="status" className="ax-muted">{notice}</span>}
           {tab === 'match' && shown.length > 0 && (
             <>
               <button className="ax-btn ax-btn-secondary" onClick={openSample}>{sampled.length ? `표본 더 보기 (${sampled.length}건 봄)` : '무작위 표본 1건 열기'}</button>
@@ -131,30 +131,35 @@ function AdminInbox() {
           </div>
         )}
         <div className="ax-table-wrap">
-          <table className="ax-table">
+          <table className="ax-table ax-entries" aria-label="검토 내역">
             <thead>
               <tr>
-                {tab === 'match' && <th><input type="checkbox" className="ax-check" checked={allPicked} onChange={toggleAll} aria-label="전체 선택" /></th>}
-                <th>상태</th><th>제출자</th><th>결제일</th><th>거래처</th><th className="r">총액</th><th className="r">비용처리 금액</th><th>지역</th><th>근거</th><th>AI 판독</th>
+                {tab === 'match' && <th className="ax-select-all"><label><input type="checkbox" className="ax-check" checked={allPicked} onChange={toggleAll} aria-label="전체 선택" /><span>전체 선택</span></label></th>}
+                <th>거래처</th><th>상태</th><th>결제일</th><th className="r">총 결제금액</th><th className="r">비용처리 금액</th><th>검산 근거</th><th>AI 판독</th><th>제출자</th><th>지역</th>
               </tr>
             </thead>
             <tbody>
               {shown.map((r) => (
                 <tr key={r.id} className={`is-link${picked.has(r.id) && tab === 'match' ? ' is-selected' : ''}`} onClick={() => router.push(`/w/admin/${r.id}?tab=${tab}`)}>
                   {tab === 'match' && (
-                    <td onClick={(e) => e.stopPropagation()}>
-                      <input type="checkbox" className="ax-check" checked={picked.has(r.id)} onChange={() => toggle(r.id)} aria-label="선택" />
+                    <td className="ax-select-one" onClick={(e) => e.stopPropagation()}>
+                      <input type="checkbox" className="ax-check" checked={picked.has(r.id)} onChange={() => toggle(r.id)} aria-label={`${r.fields.vendor ?? "영수증"} 선택`} />
                     </td>
                   )}
-                  <td><Badge status={r.verifyStatus} /></td>
-                  <td>{maskName(r.employeeId)}</td>
-                  <td className="ax-num">{r.fields.paidAt ?? '-'}</td>
-                  <td>{r.fields.vendor ?? '-'}</td>
-                  <td className="r">{won(r.fields.total)}</td>
-                  <td className="r">{won(r.expenseAmount)}</td>
-                  <td>{r.regionCity ?? '-'}</td>
-                  <td className={basisOf(r).ok ? undefined : 'ax-text-warning'}>{basisOf(r).text}</td>
-                  <td>{AI_TEXT[r.aiStatus] ?? '-'}</td>
+                  <td className="ax-vendor">
+                    <Link className="ax-row-link" prefetch={false} href={`/w/admin/${r.id}?tab=${tab}`} onClick={(e) => e.stopPropagation()}>
+                      {r.fields.vendor ?? '거래처 없음'}
+                      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6" /></svg>
+                    </Link>
+                  </td>
+                  <td className="ax-state"><Badge status={r.verifyStatus} /></td>
+                  <td data-label="결제일" className="ax-num">{r.fields.paidAt ?? '-'}</td>
+                  <td data-label="총 결제금액" className="r">{won(r.fields.total)}</td>
+                  <td data-label="비용처리 금액" className="r ax-strong">{won(r.expenseAmount)}</td>
+                  <td data-label="검산 근거" className={basisOf(r).ok ? undefined : 'ax-text-warning'}>{basisOf(r).text}</td>
+                  <td data-label="AI 판독">{AI_TEXT[r.aiStatus] ?? '-'}</td>
+                  <td data-label="제출자">{maskName(r.employeeId)}</td>
+                  <td data-label="지역">{r.regionCity ?? '-'}</td>
                 </tr>
               ))}
             </tbody>

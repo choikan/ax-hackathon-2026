@@ -37,16 +37,19 @@ function Login() {
   }
 
   return (
-    <section className="ax-panel" style={{ maxWidth: 440, margin: '40px auto' }}>
-      <h1 className="ax-h1" style={{ marginBottom: 12 }}>관리자 로그인</h1>
+    <section className="ax-panel ax-login">
+      <h1 className="ax-h1">관리자 로그인</h1>
       {!s ? (
         <p className="ax-muted">{err || '확인 중'}</p>
       ) : !s.required ? (
-        <p className="ax-muted">공개 데모 환경이라 관리자 코드 없이 체험할 수 있어요. 가상 데이터만 들어 있어요.</p>
+        <div className="ax-stack">
+          <p className="ax-muted">공개 데모에서는 관리자 코드 없이 가상 데이터를 검토할 수 있습니다.</p>
+          <a className="ax-btn ax-btn-primary" href={next}>계속하기</a>
+        </div>
       ) : s.admin ? (
         <div className="ax-stack" style={{ gap: 12 }}>
           <p>관리자로 로그인되어 있어요.</p>
-          <div style={{ display: 'flex', gap: 8 }}>
+          <div className="ax-tool-actions">
             <a className="ax-btn ax-btn-primary" href={next}>계속하기</a>
             <button className="ax-btn ax-btn-secondary" onClick={logout}>로그아웃</button>
           </div>
@@ -57,7 +60,7 @@ function Login() {
           {err && <div className="ax-alert ax-alert-danger" role="alert">{err}</div>}
           <label>
             <span className="ax-label">관리자 코드</span>
-            <input className="ax-input" style={{ width: '100%' }} type="password" autoComplete="current-password" value={code} onChange={(e) => setCode(e.target.value)} />
+            <input className="ax-input" style={{ width: '100%' }} type="password" aria-invalid={!!err} autoComplete="current-password" value={code} onChange={(e) => setCode(e.target.value)} />
           </label>
           <button className="ax-btn ax-btn-primary" type="submit" disabled={busy}>{busy ? '확인 중' : '로그인'}</button>
         </form>

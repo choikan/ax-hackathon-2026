@@ -5,7 +5,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { ReceiptRow } from '@/lib/types';
 import { deleteReceipt, downloadExcel, fetchDepts, fetchNames, fetchReceipts, personOf, updateReceipt, type Names, type ReceiptPatch } from '../_lib/data';
 import { maskName, ruleChecks, won } from '../_lib/format';
-import { Badge, ConfirmModal, LoadError } from '../_ui/parts';
+import { Badge, ConfirmModal, LoadError, Modal } from '../_ui/parts';
 
 // 사용 내역 + 월말 취합. 로그인 없는 데모라 전체 내역을 불러와 월·부서·사원으로 골라 본다.
 // 사원 ID는 ERP 조직도 기준 '부서번호:이름' (조직도 API에 사번이 없음).
@@ -83,8 +83,8 @@ function EditModal({ row, onClose, onSaved }: { row: ReceiptRow; onClose: () => 
     }
   }
   return (
-    <div className="ax-backdrop" onClick={onClose}>
-      <div className="ax-modal" style={{ minWidth: 360 }} onClick={(e) => e.stopPropagation()}>
+    <Modal label="내역 수정" onClose={onClose}>
+      <div className="ax-edit">
         <div className="ax-modal-head">
           <h2 className="ax-h2">내역 수정</h2>
           <button className="ax-btn ax-btn-secondary" onClick={onClose}>닫기</button>
@@ -108,7 +108,7 @@ function EditModal({ row, onClose, onSaved }: { row: ReceiptRow; onClose: () => 
           ))}
         </div>
       </div>
-    </div>
+    </Modal>
   );
 }
 
@@ -220,57 +220,92 @@ export default function EmployeePage() {
 
   return (
     <div className="ax-stack">
-      <div className="ax-section-head" style={{ borderBottom: 0, paddingBottom: 0, marginBottom: 0 }}>
-        <h1 className="ax-h1 ax-grow">사용 내역 · 월말 취합</h1>
-        <input type="month" className="ax-input" value={month} onChange={(e) => setMonth(e.target.value)} aria-label="월 선택" />
-        <Link href="/m/new" className="ax-btn ax-btn-primary">영수증 등록</Link>
-      </div>
+      <header className="ax-page-head">
+        <h1 className="ax-h1 ax-grow">내 사용 내역</h1>
+        <Link href="/m/new" className="ax-btn ax-btn-primary">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>
+          영수증 등록
+        </Link>
+      </header>
       {error && <LoadError message={error} onRetry={load} />}
-
-      <div className="ax-split">
-        <section className="ax-panel">
-          <div className="ax-section-head"><h2 className="ax-h2 ax-grow">부서별</h2></div>
-          <div className="ax-table-wrap">
-            <table className="ax-table is-small">
-              <thead><tr><th>부서</th><th className="r">건수</th><th className="r">총 결제금액</th><th className="r">비용처리 합계</th></tr></thead>
-              <tbody>
-                {groups.depts.map((g) => (
-                  <tr key={g.key} onClick={() => pick('dept', g.key)} className={`is-link${dept === g.key ? ' is-selected' : ''}`} aria-selected={dept === g.key}>
-                    <td>{g.label}</td><td className="r">{g.count}</td><td className="r">{won(g.total)}</td><td className="r">{won(g.expense)}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-          {rows && !groups.depts.length && <div className="ax-empty">이 달의 내역이 없습니다</div>}
-        </section>
-        <section className="ax-panel">
-          <div className="ax-section-head"><h2 className="ax-h2 ax-grow">개인별{dept ? ` · ${dept}` : ''}</h2></div>
-          <div className="ax-table-wrap">
-            <table className="ax-table is-small">
-              <thead><tr><th>사원</th><th>부서</th><th className="r">건수</th><th className="r">비용처리 합계</th></tr></thead>
-              <tbody>
-                {groups.people.map((g) => (
-                  <tr key={g.key} onClick={() => pick('person', g.key)} className={`is-link${person === g.key ? ' is-selected' : ''}`} aria-selected={person === g.key}>
-                    <td>{g.label}</td><td>{g.dept}</td><td className="r">{g.count}</td><td className="r">{won(g.expense)}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </section>
-      </div>
-
       <section className="ax-panel">
-        <div className="ax-section-head">
-          <h2 className="ax-h2">{shown.length}건</h2>
-          <span className="ax-muted ax-num">총 결제금액 {won(sum(shown, paidOf))}원 · 비용처리 합계 {won(sum(shown, (r) => r.expenseAmount))}원{shown.some((r) => r.expenseAmount == null) ? ' (미확정 제외)' : ''}</span>
-          <span className="ax-grow" />
-          {(dept || person) && <button className="ax-btn ax-btn-secondary" onClick={() => { setDept(''); setPerson(''); }}>선택 해제</button>}
-          <button className="ax-btn ax-btn-primary" onClick={onExport} disabled={busy || !shown.length}>{busy ? '만드는 중' : 'ERP 입력목록 엑셀 내보내기'}</button>
+        <div className="ax-totals">
+          <label>
+            <span className="ax-label">정산 월</span>
+            <input type="month" className="ax-input" value={month} onChange={(e) => setMonth(e.target.value)} aria-label="월 선택" />
+          </label>
+          <div>
+            <div className="ax-metric-label">영수증</div>
+            <div className="ax-metric-value">{rows ? shown.length : '–'}<small>건</small></div>
+          </div>
+          <div>
+            <div className="ax-metric-label">총 결제금액</div>
+            <div className="ax-metric-value">{rows ? won(sum(shown, paidOf)) : '–'}<small>원</small></div>
+          </div>
+          <div>
+            <div className="ax-metric-label">비용처리 합계{shown.some((r) => r.expenseAmount == null) && ' (미확정 제외)'}</div>
+            <div className="ax-metric-value ax-strong">{rows ? won(sum(shown, (r) => r.expenseAmount)) : '–'}<small>원</small></div>
+          </div>
+        </div>
+        <div className="ax-tools">
+          <details className="ax-groups">
+            <summary className="ax-btn ax-btn-secondary">
+              월말 취합 · 부서별 / 개인별
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg>
+            </summary>
+            <div className="ax-split">
+              <section className="ax-group">
+                <div className="ax-section-head"><h2 className="ax-h2 ax-grow">부서별</h2></div>
+                <div className="ax-table-wrap">
+                  <table className="ax-table is-small">
+                    <thead><tr><th>부서</th><th className="r">건수</th><th className="r">총 결제금액</th><th className="r">비용처리 합계</th></tr></thead>
+                    <tbody>
+                      {groups.depts.map((g) => (
+                        <tr key={g.key} onClick={() => pick('dept', g.key)} tabIndex={0} onKeyDown={(e) => {
+                          if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); pick('dept', g.key); }
+                        }} className={`is-link${dept === g.key ? ' is-selected' : ''}`} aria-selected={dept === g.key}>
+                          <td>{g.label}</td><td className="r">{g.count}</td><td className="r">{won(g.total)}</td><td className="r">{won(g.expense)}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+                {rows && !groups.depts.length && <div className="ax-empty">이 달의 내역이 없습니다</div>}
+              </section>
+              <section className="ax-group">
+                <div className="ax-section-head"><h2 className="ax-h2 ax-grow">개인별{dept ? ` · ${dept}` : ''}</h2></div>
+                <div className="ax-table-wrap">
+                  <table className="ax-table is-small">
+                    <thead><tr><th>사원</th><th>부서</th><th className="r">건수</th><th className="r">비용처리 합계</th></tr></thead>
+                    <tbody>
+                      {groups.people.map((g) => (
+                        <tr key={g.key} onClick={() => pick('person', g.key)} tabIndex={0} onKeyDown={(e) => {
+                          if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); pick('person', g.key); }
+                        }} className={`is-link${person === g.key ? ' is-selected' : ''}`} aria-selected={person === g.key}>
+                          <td>{g.label}</td><td>{g.dept}</td><td className="r">{g.count}</td><td className="r">{won(g.expense)}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </section>
+            </div>
+          </details>
+          <div className="ax-tool-actions">
+            {(dept || person) && (
+              <>
+                <span className="ax-muted">{[dept, groups.people.find((g) => g.key === person)?.label].filter(Boolean).join(' · ')}</span>
+                <button className="ax-btn ax-btn-secondary" onClick={() => { setDept(''); setPerson(''); }}>선택 해제</button>
+              </>
+            )}
+            <button className="ax-btn ax-btn-primary" onClick={onExport} disabled={busy || !shown.length}>
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4" /></svg>
+              {busy ? '만드는 중' : 'ERP 입력목록 엑셀 내보내기'}
+            </button>
+          </div>
         </div>
         {notice && <div className="ax-alert ax-alert-info" role="status">{notice}</div>}
-        {issueCount > 0 && (
+        {(issueCount > 0 || onlyIssues) && (
           <div className="ax-alert ax-alert-warning" style={{ marginBottom: 12 }}>
             <strong>제출 전 확인 {issueCount}건</strong>
             <span>검산 불일치·중복 의심</span>
@@ -279,41 +314,41 @@ export default function EmployeePage() {
           </div>
         )}
         <div className="ax-table-wrap">
-          <table className="ax-table">
+          <table className="ax-table ax-ledger ax-entries" aria-label="사용 내역">
             <thead>
               <tr>
-                <th>결제일</th><th>사원</th><th>부서</th><th>거래처</th>
-                <th className="r">총 결제금액</th><th className="r">과세 공급가액</th><th className="r">면세</th><th className="r">부가세</th><th className="r">비용처리 금액</th>
-                <th>계정과목</th><th>세부계정</th><th>프로젝트</th><th>지역</th><th className="r">동반</th><th>상태</th><th />
+                <th>거래처 · 결제일</th><th>사원 · 부서</th><th>상태</th>
+                <th className="r">총 결제금액</th><th className="r">비용처리 금액</th>
+                <th className="r">과세 공급가액</th><th className="r">면세</th><th className="r">부가세</th>
+                <th>계정과목 · 세부계정</th><th>프로젝트</th><th>지역</th><th className="r">동반</th><th className="ax-manage">관리</th>
               </tr>
             </thead>
             <tbody>
               {shown.map((r) => (
                 <tr key={r.id}>
-                  <td className="ax-num">{r.fields.paidAt ?? '-'}</td>
-                  <td>{showName(who(r).name)}</td>
-                  <td>{who(r).dept}</td>
-                  <td>{r.fields.vendor ?? '-'}</td>
-                  <td className="r">{won(r.fields.total)}
+                  <td className="ax-vendor">{r.fields.vendor ?? '-'}<div className="ax-muted ax-num">{r.fields.paidAt ?? '-'}</div></td>
+                  <td data-label="사원 · 부서">{showName(who(r).name)}<div className="ax-muted">{who(r).dept}</div></td>
+                  <td className="ax-state">
+                    <Badge status={r.verifyStatus} forEmployee />
+                    {issues.has(r.id) && <div className="ax-text-warning ax-hint">{issues.get(r.id)!.join(', ')}</div>}
+                  </td>
+                  <td data-label="총 결제금액" className="r">{won(r.fields.total)}
                     {!!r.fields.pointsUsed && <div className="ax-muted">포인트 {won(r.fields.pointsUsed)}원{r.fields.pointMode === 'discount' ? ' (총액에서 차감됨)' : r.fields.pointMode === 'split' ? '' : ' · 확인 필요'}</div>}
                     {(() => { const c = pointCalc(r.fields); return c && c.points > 0 ? <div className="ax-muted">비용 인정 {won(c.paid)}원</div> : null; })()}
                     {!!r.fields.couponDiscount && <div className="ax-muted">쿠폰 {won(r.fields.couponDiscount)}원</div>}
                     {r.fields.cardPaid != null && r.fields.cardPaid !== r.fields.total && <div className="ax-muted">카드 {won(r.fields.cardPaid)}원</div>}
                   </td>
-                  <td className="r">{won(r.fields.taxableSupply)}</td>
-                  <td className="r">{won(r.fields.taxFree)}</td>
-                  <td className="r">{won(r.fields.vat)}</td>
-                  <td className="r ax-strong">{won(r.expenseAmount)}</td>
-                  <td>{r.accountCode ? names.account[r.accountCode] ?? r.accountCode : '-'}</td>
-                  <td>{r.subAccountCode ? names.account[r.subAccountCode] ?? r.subAccountCode : '-'}</td>
-                  <td>{r.projectId ? names.project[r.projectId] ?? r.projectId : '-'}</td>
-                  <td>{r.regionCity ?? '-'}</td>
-                  <td className="r">{r.companionCount ? `${r.companionCount}명` : '-'}</td>
-                  <td>
-                    <Badge status={r.verifyStatus} forEmployee />
-                    {issues.has(r.id) && <div className="ax-muted ax-hint" style={{ marginTop: 4, whiteSpace: 'nowrap' }}>{issues.get(r.id)!.join(', ')}</div>}
+                  <td data-label="비용처리 금액" className="r ax-strong">{won(r.expenseAmount)}</td>
+                  <td data-label="과세 공급가액" className="r">{won(r.fields.taxableSupply)}</td>
+                  <td data-label="면세" className="r">{won(r.fields.taxFree)}</td>
+                  <td data-label="부가세" className="r">{won(r.fields.vat)}</td>
+                  <td data-label="계정 · 세부계정">{r.accountCode ? names.account[r.accountCode] ?? r.accountCode : '-'}
+                    <div className="ax-muted">{r.subAccountCode ? names.account[r.subAccountCode] ?? r.subAccountCode : '-'}</div>
                   </td>
-                  <td style={{ whiteSpace: 'nowrap' }}>
+                  <td data-label="프로젝트">{r.projectId ? names.project[r.projectId] ?? r.projectId : '-'}</td>
+                  <td data-label="지역">{r.regionCity ?? '-'}</td>
+                  <td data-label="동반" className="r">{r.companionCount ? `${r.companionCount}명` : '-'}</td>
+                  <td className="ax-manage">
                     {r.verifyStatus === 'confirmed' ? (
                       <span className="ax-muted" title="재무팀이 확인을 마친 내역은 바꿀 수 없어요">수정 불가</span>
                     ) : (

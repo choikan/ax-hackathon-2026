@@ -1,19 +1,23 @@
 /* 공통 바탕: enscape_design_guide.md 기준. 밝은 화면만 쓴다 (다크 모드 없음) */
 :root {
-  --background: #edf1f6;
-  --foreground: #334155;
+  --brand: #003B90; --brand-hover: #002B6B; --accent: #2F6FE0;
+  --blue-100: #E1EAFB; --blue-200: #BFD3F6; --blue-300: #6E96E3;
+  --page-bg: #EDF1F6; --surface-soft: #F5F8FE;
+  --text-title: #0B1F4D; --text-body: #334155; --text-muted: #526174;
+  --success-bg: #DCFCE7; --success-fg: #116530; --info-bg: #DBEAFE; --info-fg: #003B90;
+  --warning-bg: #FEF3C7; --warning-fg: #8A4009; --danger-bg: #FEE2E2; --danger-fg: #9F1239;
   color-scheme: light;
 }
 
 html,
 body {
   max-width: 100vw;
-  overflow-x: hidden;
+  overflow-wrap: anywhere;
 }
 
 body {
-  color: var(--foreground);
-  background: var(--background);
+  color: var(--text-body);
+  background: var(--page-bg);
   font-family: Pretendard, "Pretendard Variable", "Noto Sans KR", sans-serif;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;

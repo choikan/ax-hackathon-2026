@@ -1,38 +1,18 @@
 /* B · 모바일 화면. 색·글씨·모서리는 enscape_design_guide.md 값 그대로, 8장 모바일 값(여백 20, 버튼 52 등)을 쓴다. */
-@font-face {
-  font-family: Pretendard;
-  src: url("/mobile-privacy/PretendardVariable.woff2") format("woff2");
-  font-weight: 100 900;
-  font-display: swap;
-}
-:global(html):has(.mobile),
-:global(body):has(.mobile) {
-  color-scheme: light;
-  background: #edf1f6;
-  color: #334155;
-}
 .mobile {
-  --brand: #003b90;
-  --brand-hover: #002b6b;
-  --accent: #2f6fe0;
-  --blue-100: #e1eafb;
-  --blue-200: #bfd3f6;
-  --blue-300: #6e96e3;
-  --surface-soft: #f5f8fe;
-  --title: #0b1f4d;
-  --body: #334155;
-  --muted: #526174;
+  --title: var(--text-title);
+  --body: var(--text-body);
+  --muted: var(--text-muted);
   --ring: 0 0 0 3px rgba(47, 111, 224, 0.3);
-  background: #edf1f6;
+  background: var(--page-bg);
   color: var(--body);
   min-height: 100dvh;
   width: 100%;
   display: flex;
   flex-direction: column;
-  font:
-    400 18px/28px Pretendard,
-    "Noto Sans KR",
-    sans-serif;
+  font-size: 18px;
+  line-height: 28px;
+  font-variant-numeric: tabular-nums;
   word-break: keep-all;
   overflow-wrap: anywhere;
   padding: max(12px, env(safe-area-inset-top)) 20px max(32px, env(safe-area-inset-bottom));
@@ -70,7 +50,8 @@
 }
 /* 상단 바: 페이지 바탕색 그대로, 그림자 없음 */
 .mobile header {
-  height: 48px;
+  min-height: 52px;
+  flex-wrap: wrap;
 }
 .mobile header strong {
   font-size: 20px;
@@ -97,18 +78,15 @@
   flex: none;
 }
 .mobile header strong svg {
-  background: var(--brand);
-  color: white;
-  width: 32px;
-  height: 32px;
-  border-radius: 12px;
-  padding: 6px;
+  color: var(--brand);
+  width: 24px;
+  height: 24px;
 }
 /* 단계 표시 */
 .mobile ol {
   list-style: none;
   margin: 0 auto;
-  padding: 20px 4px 24px;
+  padding: 16px 0 24px;
   gap: 8px;
 }
 .mobile li {
@@ -181,9 +159,27 @@
 /* 첫 화면: 촬영 버튼을 화면 아래쪽(손이 닿는 곳)에 둔다 */
 .bottom {
   flex: 1;
+  max-height: 680px;
+  text-align: center;
 }
 .grow {
   flex: 1;
+  display: grid;
+  place-items: center;
+}
+.grow svg {
+  width: min(100%, 248px);
+  height: auto;
+  max-height: 26dvh;
+  stroke: none;
+}
+.identity {
+  display: grid;
+  gap: 16px;
+  grid-template-columns: minmax(0, 1fr);
+}
+@media (min-width: 680px) {
+  .identity { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 .mobile h1,
 .mobile h2,
@@ -193,8 +189,8 @@
   margin: 0;
 }
 .mobile h1 {
-  font-size: 24px;
-  line-height: 32px;
+  font-size: 30px;
+  line-height: 38px;
   font-weight: 600;
   color: var(--title);
   letter-spacing: -0.02em;
@@ -262,7 +258,7 @@
   cursor: pointer;
   min-height: 52px;
   padding: 14px 20px;
-  border: 1px solid transparent;
+  border: 0;
   transition:
     background-color 0.15s,
     border-color 0.15s,
@@ -287,9 +283,23 @@
 .mobile .option:active {
   background: var(--blue-200);
 }
-.mobile .secondary[aria-pressed="true"] {
-  background: var(--blue-200);
-  border-color: var(--brand);
+.tabs {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  background: var(--blue-100);
+  padding: 4px;
+  gap: 4px;
+  border-radius: 12px;
+}
+.mobile .tabs button {
+  background: transparent;
+  border-radius: 9px;
+  font-size: 13px;
+  padding-inline: 8px;
+}
+.mobile .tabs button[aria-pressed="true"]:not(:disabled) {
+  background: var(--brand);
+  color: white;
 }
 .mobile .primary:disabled,
 .mobile .secondary:disabled {
@@ -352,28 +362,24 @@
   margin: 0;
 }
 /* 확대 창 (모달) */
-.backdrop {
-  position: fixed;
-  inset: 0;
-  z-index: 50;
-  background: rgba(11, 31, 77, 0.28);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: 20px;
-  animation: fade 0.2s;
-}
-.modal {
+.mobile .modal {
+  width: fit-content;
+  max-width: calc(100% - 40px);
+  margin: auto;
+  border: none;
+  color: var(--body);
+  animation: fade .2s;
   background: var(--surface-soft);
   border-radius: 12px;
-  padding: 24px;
-  max-width: 100%;
-  max-height: 100%;
+  padding: 0;
+  max-height: 92dvh;
   overflow: auto;
   box-shadow:
     0 24px 64px rgba(0, 59, 144, 0.3),
     0 4px 16px rgba(0, 59, 144, 0.08);
 }
+.modal::backdrop { background: rgba(11, 31, 77, .28); }
+.modalContent { padding: 24px; }
 .modalHead {
   display: flex;
   align-items: center;
@@ -412,7 +418,7 @@
    글자는 16px: iOS가 16px 미만 입력칸에 초점이 가면 화면을 확대하기 때문 */
 .mobile input:not([type="file"]):not([type="checkbox"]),
 .mobile select {
-  font-size: 16px;
+  font-size: 14px;
   line-height: 20px;
   color: var(--body);
   background: rgba(255, 255, 255, 0.7);
@@ -608,10 +614,10 @@
 }
 .mobile .tickButton {
   border: none;
-  width: 48px;
-  min-width: 48px;
-  height: 48px;
-  min-height: 48px;
+  width: 52px;
+  min-width: 52px;
+  height: 52px;
+  min-height: 52px;
   padding: 0;
   background: transparent;
 }
@@ -674,7 +680,7 @@
   border: none;
   margin: 8px 0;
   accent-color: #116530;
-  border-radius: 8px;
+  border-radius: 9px;
   overflow: hidden;
 }
 .progress progress::-webkit-progress-bar {
@@ -690,9 +696,7 @@
   margin: 12px auto 0;
   width: 100%;
 }
-.mobile .entry select {
-  font-size: 16px;
-}
+
 /* AI 입력 표시: 알약형 배지, 정보 색 */
 .mobile .aiTag {
   display: inline-block;
@@ -708,4 +712,27 @@
 .mobile .reviewNote {
   color: #8a4009;
   font-weight: 500;
+}
+
+
+.mobile .primary { width: 100%; }
+.mobile .register { position: sticky; top: max(8px, env(safe-area-inset-top)); z-index: 1; }
+.mobile .check { scroll-margin-top: 76px; }
+.mobile input[data-money] { text-align: right; font-variant-numeric: tabular-nums; }
+.mobile .field, .mobile .row > *, .mobile .breakdown > *, .mobile dd { min-width: 0; }
+.mobile .breakdown { grid-template-columns: minmax(0, 1fr) minmax(0, auto); }
+.mobile .row > .link { flex-shrink: 0; }
+.mobile > section, .mobile > form { animation: fade .2s; }
+.mobile header a { min-height: 52px; }
+.mobile .entry, .mobile input, .mobile button { scroll-margin-bottom: 112px; }
+@media (max-width: 374px) {
+  .mobile li, .mobile ol { gap: 4px; }
+  .mobile li:not(:last-child)::after { margin: 0; }
+  .mobile .pair { grid-template-columns: 1fr; }
+  .mobile .breakdown { grid-template-columns: minmax(0, 1fr); }
+  .mobile header { gap: 4px; }
+  .mobile header strong { gap: 4px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .mobile * { animation: none !important; transition: none !important; }
 }
