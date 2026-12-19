@@ -67,12 +67,33 @@ export function ImageModal({ src, onClose }: { src: string; onClose: () => void 
   return (
     <div className="ax-backdrop" onClick={onClose}>
       <div className="ax-modal" onClick={(e) => e.stopPropagation()}>
-        <div className="ax-section-head">
-          <h2 className="ax-h2 ax-grow">영수증 원본</h2>
+        <div className="ax-modal-head">
+          <h2 className="ax-h2">영수증 원본</h2>
           <button className="ax-btn ax-btn-secondary" onClick={onClose}>닫기</button>
         </div>
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img src={src} alt="영수증 원본" />
+      </div>
+    </div>
+  );
+}
+
+/** 되돌릴 수 없는 동작(삭제 등) 확인 창. 위험 버튼은 #DC2626 */
+export function ConfirmModal({ title, detail, confirmText, busy, onConfirm, onClose }: { title: string; detail?: string; confirmText: string; busy?: boolean; onConfirm: () => void; onClose: () => void }) {
+  useEffect(() => {
+    const h = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
+    window.addEventListener('keydown', h);
+    return () => window.removeEventListener('keydown', h);
+  }, [onClose]);
+  return (
+    <div className="ax-backdrop" onClick={onClose}>
+      <div className="ax-modal" role="alertdialog" aria-modal="true" aria-label={title} style={{ width: 480 }} onClick={(e) => e.stopPropagation()}>
+        <div className="ax-modal-head" style={detail ? undefined : { marginBottom: 0 }}>
+          <h2 className="ax-h2">{title}</h2>
+          <button className="ax-btn ax-btn-secondary" onClick={onClose} disabled={busy}>취소</button>
+          <button className="ax-btn ax-btn-danger" onClick={onConfirm} disabled={busy}>{confirmText}</button>
+        </div>
+        {detail && <div className="ax-num">{detail}</div>}
       </div>
     </div>
   );

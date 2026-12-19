@@ -96,7 +96,7 @@ function Detail({ row, onZoom }: { row: Row; onZoom: (src: string) => void }) {
             <span className={`ax-badge ${TONE[row.status]}`}>{row.status}</span>
           </div>
           <div className="ax-table-wrap" style={{ maxHeight: 'none' }}>
-            <table className="ax-table">
+            <table className="ax-table is-small">
               <thead><tr><th>항목</th><th className="r">ERP 전표</th><th className="r">영수증</th><th>판정</th></tr></thead>
               <tbody>
                 {COMPARED.map((name) => {
@@ -122,9 +122,9 @@ function Detail({ row, onZoom }: { row: Row; onZoom: (src: string) => void }) {
         </section>
         {row.recommend.length > 0 && (
           <section className="ax-panel">
-            <div className="ax-section-head"><h2 className="ax-h2 ax-grow">전표 수정 권장값</h2><span className="ax-muted">영수증 원본을 확인한 뒤 ERP에서 수정하세요</span></div>
+            <div className="ax-section-head"><h2 className="ax-h2 ax-grow">전표 수정 권장값</h2></div>
             <div className="ax-table-wrap" style={{ maxHeight: 'none' }}>
-              <table className="ax-table">
+              <table className="ax-table is-small">
                 <thead><tr><th>전표행번호</th><th>열</th><th className="r">지금 값</th><th className="r">권장값</th></tr></thead>
                 <tbody>
                   {row.recommend.map((x, i) => (
@@ -227,14 +227,17 @@ export default function VerifyPage() {
 
       <section className="ax-panel">
         <div className="ax-section-head">
-          <h2 className="ax-h2 ax-grow">파일 올리기</h2>
+          <h2 className="ax-h2">파일 올리기</h2>
           <span className={`ax-badge ${online ? 'ax-badge-success' : online === false ? 'ax-badge-danger' : 'ax-badge-neutral'}`}>
             {online ? '검증 서버 연결됨' : online === false ? '검증 서버 꺼짐' : '검증 서버 확인 중'}
           </span>
+          <span className="ax-grow" />
+          {busy && <button className="ax-btn ax-btn-secondary" onClick={() => abort.current?.abort()}>취소</button>}
+          <button className="ax-btn ax-btn-primary" onClick={start} disabled={busy || !erp || !receipts.length}>{busy ? `검증 중 ${seconds}초` : '검증 시작'}</button>
         </div>
         {online === false && (
           <div className="ax-alert ax-alert-info" style={{ marginBottom: 16 }}>
-            <span>실제 영수증을 외부에 올리지 않도록, 검증은 재무팀 PC에서 실행한 서버로 처리합니다.</span>
+            <span>검증 서버(재무팀 PC)가 꺼져 있어요</span>
             <span style={{ flex: 1 }} />
             <button className="ax-btn ax-btn-secondary" onClick={check}>다시 연결</button>
             <button className="ax-btn ax-btn-secondary" onClick={() => show(SAMPLE, true)}>예시 결과 보기</button>
@@ -242,15 +245,14 @@ export default function VerifyPage() {
         )}
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: 16 }}>
           <label>
-            <div className="ax-metric-label">ERP 전표 엑셀 (1개)</div>
+            <div className="ax-label">ERP 전표 엑셀 (1개)</div>
             <input className="ax-input" style={{ width: '100%', paddingTop: 7 }} type="file" accept=".xlsx" disabled={busy} onChange={(e) => setErp(e.target.files?.[0] ?? null)} />
           </label>
           <label>
-            <div className="ax-metric-label">영수증 원본 (여러 개 선택 가능)</div>
+            <div className="ax-label">영수증 원본 (파일명에 [전표번호], 여러 개)</div>
             <input className="ax-input" style={{ width: '100%', paddingTop: 7 }} type="file" accept=".pdf,.pptx,.xlsx" multiple disabled={busy} onChange={(e) => chooseReceipts(e.target.files)} />
           </label>
         </div>
-        <div className="ax-muted" style={{ marginTop: 8 }}>영수증 파일명에 [전표번호]가 있어야 해당 전표와 연결됩니다. 파일을 나누거나 자르지 않아도 됩니다.</div>
         {pairing && !busy && (
           <div className={`ax-alert ${pairing.error || pairing.missing.length || pairing.orphan.length ? 'ax-alert-warning' : 'ax-alert-info'}`} style={{ marginTop: 12, flexDirection: 'column', alignItems: 'flex-start', gap: 4 }}>
             {pairing.error ? (
@@ -265,11 +267,6 @@ export default function VerifyPage() {
             {pairing.unnamed.length > 0 && <span>파일명에 전표번호가 없는 파일 {pairing.unnamed.length}개는 금액·날짜로 전표를 찾아 연결해요: {pairing.unnamed.join(', ')}</span>}
           </div>
         )}
-        <div style={{ display: 'flex', gap: 12, alignItems: 'center', marginTop: 16 }}>
-          <button className="ax-btn ax-btn-primary" onClick={start} disabled={busy || !erp || !receipts.length}>{busy ? `검증 중 ${seconds}초` : '검증 시작'}</button>
-          {busy && <button className="ax-btn ax-btn-secondary" onClick={() => abort.current?.abort()}>취소</button>}
-          {busy && <span className="ax-muted">영수증을 읽고 있습니다. 사진이 많으면 몇 분 걸릴 수 있습니다.</span>}
-        </div>
       </section>
 
       {error && <div className="ax-alert ax-alert-danger" role="alert">{error}</div>}
@@ -278,7 +275,7 @@ export default function VerifyPage() {
         <>
           {sample && <div className="ax-alert ax-alert-warning"><strong>예시 결과</strong><span>화면 설명용으로 지어낸 데이터입니다. 실제 검증 결과가 아닙니다.</span></div>}
           <div className="ax-metrics">
-            <div className="ax-panel"><div className="ax-metric"><div className="ax-metric-label">전체</div><div className="ax-metric-value is-brand">{rows.length}</div></div></div>
+            <div className="ax-panel"><div className="ax-metric"><div className="ax-metric-label">전체</div><div className="ax-metric-value">{rows.length}</div></div></div>
             <div className="ax-panel"><div className="ax-metric"><div className="ax-metric-label">일치</div><div className="ax-metric-value is-success">{result.summary['일치']}</div></div></div>
             <div className="ax-panel"><div className="ax-metric"><div className="ax-metric-label">확인 필요</div><div className="ax-metric-value is-warning">{result.summary['확인 필요']}</div></div></div>
             <div className="ax-panel"><div className="ax-metric"><div className="ax-metric-label">불일치</div><div className="ax-metric-value is-danger">{result.summary['불일치']}</div></div></div>
@@ -295,8 +292,6 @@ export default function VerifyPage() {
                   </button>
                 ))}
               </div>
-              <span className="ax-grow" />
-              <span className="ax-muted">거래를 누르면 근거를 볼 수 있습니다</span>
             </div>
             <div className="ax-table-wrap">
               <table className="ax-table">

@@ -102,7 +102,7 @@ function AdminInbox() {
       </div>
       {error && <LoadError message={error} onRetry={load} />}
       <div className="ax-metrics">
-        <div className="ax-panel"><div className="ax-metric"><div className="ax-metric-label">전체</div><div className="ax-metric-value is-brand">{rows ? rows.length : '-'}</div></div></div>
+        <div className="ax-panel"><div className="ax-metric"><div className="ax-metric-label">전체</div><div className="ax-metric-value">{rows ? rows.length : '-'}</div></div></div>
         <div className="ax-panel"><div className="ax-metric"><div className="ax-metric-label">정상</div><div className="ax-metric-value is-success">{rows ? count.match : '-'}</div></div></div>
         <div className="ax-panel"><div className="ax-metric"><div className="ax-metric-label">확인 필요</div><div className="ax-metric-value is-warning">{rows ? count.warn : '-'}</div></div></div>
         <div className="ax-panel"><div className="ax-metric"><div className="ax-metric-label">불일치</div><div className="ax-metric-value is-danger">{rows ? count.mismatch : '-'}</div></div></div>
@@ -129,9 +129,7 @@ function AdminInbox() {
         </div>
         {tab === 'match' && shown.length > 0 && (
           <div className={`ax-alert ${needSample ? 'ax-alert-warning' : 'ax-alert-info'}`} style={{ marginBottom: 12 }}>
-            {needSample
-              ? '정상은 전표와 금액·날짜가 맞고 규칙 검산을 통과한 건이에요. 무작위 표본 1건을 직접 열어 본 뒤 일괄 확인할 수 있어요.'
-              : `표본 ${sampled.length}건을 확인했어요. 근거 열을 훑어보고 이상한 건은 체크를 풀어 주세요.`}
+            {needSample ? '표본 1건을 열어 본 뒤 일괄 확인할 수 있어요' : `표본 ${sampled.length}건 확인함`}
           </div>
         )}
         <div className="ax-table-wrap">
@@ -157,7 +155,7 @@ function AdminInbox() {
                   <td className="r">{won(r.fields.total)}</td>
                   <td className="r">{won(r.expenseAmount)}</td>
                   <td>{r.regionCity ?? '-'}</td>
-                  <td><span className={`ax-badge ${basisOf(r).ok ? 'ax-badge-success' : 'ax-badge-warning'}`}>{basisOf(r).text}</span></td>
+                  <td className={basisOf(r).ok ? undefined : 'ax-text-warning'}>{basisOf(r).text}</td>
                   <td>{AI_TEXT[r.aiStatus] ?? '-'}</td>
                 </tr>
               ))}
