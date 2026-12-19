@@ -1,17 +1,7 @@
-import type { MaskedPhoto } from "./privacy";
-import { useRef, useState, type PointerEvent } from "react";
+import { useState } from "react";
 import s from "./mobile.module.css";
 
-type Point = { x: number; y: number };
-type Box = { x: number; y: number; width: number; height: number };
-function box(a: Point, b: Point): Box {
-  return {
-    x: Math.min(a.x, b.x),
-    y: Math.min(a.y, b.y),
-    width: Math.abs(a.x - b.x),
-    height: Math.abs(a.y - b.y),
-  };
-}
+/** 긴 변 2,000px 이하의 새 JPEG로 만든다. 촬영 방향을 바로잡고 위치 정보(EXIF)는 빠진다 */
 export async function resize(file: File) {
   if (!file.type.startsWith("image/") || !file.size || file.size > 25 * 1024 * 1024) throw new Error();
   const image = await createImageBitmap(file, { imageOrientation: "from-image" });
@@ -35,101 +25,39 @@ export function Photo({
   submit,
   busy,
 }: {
-  photo: MaskedPhoto;
+  photo: HTMLCanvasElement;
   submit: (blob: Blob | null) => void;
   busy: boolean;
 }) {
-  const { canvas: image, hidden } = photo;
-  const view = useRef<HTMLCanvasElement>(null);
-  const [boxes, setBoxes] = useState<Box[]>([]);
-  const [drag, setDrag] = useState<Box>();
-  const origin = useRef<Point | null>(null);
-  const [confirmed, setConfirmed] = useState(false);
-  function point(e: PointerEvent<HTMLCanvasElement>) {
-    const r = e.currentTarget.getBoundingClientRect();
-    return {
-      x: Math.max(0, Math.min(1, (e.clientX - r.left) / r.width)) * image.width,
-      y: Math.max(0, Math.min(1, (e.clientY - r.top) / r.height)) * image.height,
-    };
-  }
-  function draw(canvas: HTMLCanvasElement | null) {
-    if (!canvas) return;
-    const ctx = canvas.getContext("2d")!;
-    ctx.drawImage(image, 0, 0);
-    ctx.fillStyle = "#17263d";
-    for (const b of drag ? [...boxes, drag] : boxes) ctx.fillRect(b.x, b.y, b.width, b.height);
-  }
+  const [sent, setSent] = useState(false);
   return (
     <>
-      <p className={s.hint}>
-        <strong>기기 내 검사 완료 · {hidden}개 행 가림</strong>
-        <br />
-        결제 정보로 확인한 줄만 남겼어요. 카드번호나 소유자 이름이 보이면 드래그해 더 가려 주세요.
-      </p>
+      <p className={s.hint}>글자가 흐리거나 잘렸으면 다시 찍어 주세요.</p>
       <canvas
-        ref={(node) => {
-          view.current = node;
-          draw(node);
-        }}
+        ref={(node) => node?.getContext("2d")?.drawImage(photo, 0, 0)}
         className={s.canvas}
-        width={image.width}
-        height={image.height}
-        aria-label="영수증 미리보기 및 개인정보 가리기"
-        onPointerDown={(e) => {
-          if (busy || !e.isPrimary) return;
-          setConfirmed(false);
-          e.currentTarget.setPointerCapture(e.pointerId);
-          origin.current = point(e);
-        }}
-        onPointerMove={(e) => {
-          if (origin.current && e.isPrimary) setDrag(box(origin.current, point(e)));
-        }}
-        onPointerCancel={() => {
-          origin.current = null;
-          setDrag(undefined);
-        }}
-        onPointerUp={(e) => {
-          if (!origin.current || !e.isPrimary) return;
-          const b = box(origin.current, point(e));
-          if (b.width > 2 && b.height > 2) setBoxes([...boxes, b]);
-          origin.current = null;
-          setDrag(undefined);
-        }}
+        style={{ touchAction: "auto", cursor: "default" }}
+        width={photo.width}
+        height={photo.height}
+        aria-label="영수증 미리보기"
       />
-      {boxes.length > 0 && (
-        <button
-          type="button"
-          className={s.link}
-          disabled={busy}
-          onClick={() => {
-            setBoxes(boxes.slice(0, -1));
-            setConfirmed(false);
-          }}
-        >
-          추가 가리기 취소 ({boxes.length})
-        </button>
-      )}
-      <label className={s.check}>
-        <input
-          type="checkbox"
-          checked={confirmed}
-          disabled={busy}
-          onChange={(e) => setConfirmed(e.target.checked)}
-        />
-        카드번호와 소유자 정보가 보이지 않아요.
-      </label>
       <button
         type="button"
         className={s.primary}
-        disabled={!confirmed || busy || !!drag}
+        disabled={busy || sent}
         onClick={() => {
-          if (!confirmed || busy || drag || origin.current || !view.current) return;
-          const ready = view.current;
-          setConfirmed(false);
-          ready.toBlob(submit, "image/jpeg", 0.92);
+          setSent(true);
+          photo.toBlob(
+            (blob) => {
+              setSent(false);
+              submit(blob);
+            },
+            "image/jpeg",
+            0.92,
+          );
         }}
       >
-        확인한 사진으로 입력하기
+        이 사진으로 입력하기
       </button>
     </>
   );
