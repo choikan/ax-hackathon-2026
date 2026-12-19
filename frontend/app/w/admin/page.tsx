@@ -5,6 +5,7 @@ import type { ReceiptRow } from '@/lib/types';
 import { confirmReceipts, fetchReceipts, sampledIds, timeStats } from '../_lib/data';
 import { bucketOf, maskName, ruleChecks, won, type Bucket } from '../_lib/format';
 import { Badge, LoadError } from '../_ui/parts';
+import { StatusBar, type Part } from '../_ui/StatusBar';
 
 // "예외만 보는 영수증": 불일치 탭이 먼저 열리고, 정상 건은 사람이 한 번에 검증 확인한다 (자동 승인 아님)
 const TABS: { key: Bucket; label: string }[] = [
@@ -13,6 +14,8 @@ const TABS: { key: Bucket; label: string }[] = [
   { key: 'match', label: '정상' },
   { key: 'confirmed', label: '검증 완료' },
 ];
+
+const TONE: Record<Bucket, Part<Bucket>['tone']> = { mismatch: 'danger', warn: 'warning', match: 'success', confirmed: 'neutral' };
 
 /** 목록에서 바로 보는 판정 근거: 규칙 검산 통과 수 (+ 정상이면 전표와 금액·날짜 일치) */
 function basisOf(r: ReceiptRow) {
@@ -101,21 +104,16 @@ function AdminInbox() {
         )}
       </div>
       {error && <LoadError message={error} onRetry={load} />}
-      <div className="ax-metrics">
-        <div className="ax-panel"><div className="ax-metric"><div className="ax-metric-label">전체</div><div className="ax-metric-value">{rows ? rows.length : '-'}</div></div></div>
-        <div className="ax-panel"><div className="ax-metric"><div className="ax-metric-label">정상</div><div className="ax-metric-value is-success">{rows ? count.match : '-'}</div></div></div>
-        <div className="ax-panel"><div className="ax-metric"><div className="ax-metric-label">확인 필요</div><div className="ax-metric-value is-warning">{rows ? count.warn : '-'}</div></div></div>
-        <div className="ax-panel"><div className="ax-metric"><div className="ax-metric-label">불일치</div><div className="ax-metric-value is-danger">{rows ? count.mismatch : '-'}</div></div></div>
-      </div>
+      <StatusBar
+        title="전체"
+        total={rows ? rows.length : null}
+        active={tab}
+        onPick={selectTab}
+        parts={TABS.map((t) => ({ ...t, count: count[t.key], tone: TONE[t.key] }))}
+      />
       <section className="ax-panel">
         <div className="ax-section-head">
-          <div className="ax-tabs" role="tablist">
-            {TABS.map((t) => (
-              <button key={t.key} role="tab" aria-selected={tab === t.key} className={`ax-tab${tab === t.key ? ' is-active' : ''}`} onClick={() => selectTab(t.key)}>
-                {t.label} {rows ? count[t.key] : ''}
-              </button>
-            ))}
-          </div>
+          <h2 className="ax-h2">{TABS.find((t) => t.key === tab)?.label} {rows ? `${count[tab]}건` : ''}</h2>
           <span className="ax-grow" />
           {notice && <span className="ax-muted">{notice}</span>}
           {tab === 'match' && shown.length > 0 && (

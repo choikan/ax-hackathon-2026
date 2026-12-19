@@ -132,7 +132,7 @@ test("ERP 조직도 복합 ID와 프로젝트를 모바일에서 조회하고 �
       throw Error("unexpected request");
     });
     const [person] = await lookup("employees", "가상");
-    assert.equal(person.id, "81:가상인");
+    assert.match(person.id, /^81:가\*\*-[0-9a-f]{8}$/);
     assert.equal(person.mock, false);
     assert.doesNotMatch(employeeLabel(person), /가상인/);
     assert.equal((await lookup("projects", "시연"))[0].id, "QA");

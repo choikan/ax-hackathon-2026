@@ -178,3 +178,47 @@
   .ax-section-head > .ax-h1.ax-grow { flex: 1 1 auto; }
   .ax-kbd-hint { display: none; }
 }
+
+/* ---- 상태 분포 · 첫 화면 (값은 모두 디자인 기준 안에서) ---- */
+.ax-status { display: grid; grid-template-columns: auto 1fr; gap: 32px; align-items: center; }
+.ax-status-total { display: flex; flex-direction: column; padding-right: 32px; border-right: 1px solid var(--blue-200); min-width: 120px; }
+.ax-status-total small { font-size: 16px; font-weight: 500; color: var(--text-muted); margin-left: 4px; }
+.ax-status-body { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.ax-status-track { display: flex; gap: 4px; height: 16px; }
+.ax-status-track span { min-width: 8px; border-radius: 4px; transition: flex-grow .2s; }
+.ax-status-track span:first-child { border-top-left-radius: 9px; border-bottom-left-radius: 9px; }
+.ax-status-track span:last-child { border-top-right-radius: 9px; border-bottom-right-radius: 9px; }
+.ax-status-track:empty { border-radius: 9px; background: var(--blue-100); }
+.ax-status .is-danger { background: #F43F5E; }
+.ax-status .is-warning { background: #F59E0B; }
+.ax-status .is-success { background: #10B981; }
+.ax-status .is-neutral { background: #94A3B8; }
+.ax-status-legend { display: flex; flex-wrap: wrap; gap: 8px; }
+.ax-status-legend button { display: inline-flex; align-items: center; gap: 8px; min-height: 40px; padding: 0 12px; border: 0; border-radius: 12px; background: transparent; font: inherit; font-size: 16px; line-height: 24px; color: var(--text-body); cursor: pointer; transition: background .15s; }
+.ax-status-legend button:hover { background: var(--blue-100); }
+.ax-status-legend button.is-active { background: var(--brand); color: #fff; font-weight: 600; }
+.ax-status-legend button.is-active b { color: #fff; }
+.ax-status-legend button.is-active i { box-shadow: 0 0 0 2px #fff; }
+.ax-status-legend i { width: 10px; height: 10px; border-radius: 50%; }
+.ax-status-legend b { font-size: 20px; font-weight: 600; color: var(--text-title); font-variant-numeric: tabular-nums; }
+
+.ax-landing { width: 100%; max-width: 720px; display: flex; flex-direction: column; align-items: center; padding-bottom: 12vh; }
+.ax-landing h1 { font-size: 30px; line-height: 38px; font-weight: 600; letter-spacing: -0.02em; color: var(--text-title); margin: 0 0 24px; word-break: keep-all; }
+.ax-landing nav { width: 100%; display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+.ax-landing nav a { display: flex; align-items: center; justify-content: space-between; min-height: 120px; padding: 0 24px; border-radius: 12px; font-size: 20px; line-height: 28px; font-weight: 600; transition: background .15s; }
+.ax-landing nav .is-main { background: var(--brand); color: #fff; }
+.ax-landing nav .is-main:hover { background: var(--brand-hover); }
+.ax-landing nav .is-sub { background: var(--blue-100); color: var(--text-title); }
+.ax-landing nav .is-sub:hover { background: var(--blue-200); }
+.ax-landing nav a:focus-visible, .ax-btn:focus-visible, .ax-tab:focus-visible, .ax-nav-item:focus-visible, .ax-status-legend button:focus-visible { outline: none; box-shadow: 0 0 0 3px rgba(47,111,224,0.30); }
+.ax-landing nav svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+/* 로고 파일의 흰 바탕이 페이지 바탕색과 어울리게 곱하기로 겹친다 */
+.ax-landing-logo { width: 200px; height: auto; display: block; margin-bottom: 32px; mix-blend-mode: multiply; }
+@media (max-width: 800px) {
+  .ax-status { grid-template-columns: 1fr; gap: 16px; }
+  .ax-status-total { flex-direction: row; align-items: baseline; justify-content: space-between; padding: 0; border: 0; }
+  .ax-status-legend { display: grid; grid-template-columns: 1fr 1fr; }
+  .ax-status-legend b { margin-left: auto; }
+}
+@media (max-width: 639px) { .ax-landing h1 { font-size: 24px; line-height: 32px; } .ax-landing-logo { width: 160px; } .ax-landing nav { gap: 12px; } .ax-landing nav a { min-height: 96px; padding: 0 16px; font-size: 18px; line-height: 26px; } }
+@media (prefers-reduced-motion: reduce) { .ax-page *, .ax-page *::before { transition: none !important; animation: none !important; } }
