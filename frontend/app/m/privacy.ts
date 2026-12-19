@@ -51,8 +51,9 @@ export function sensitive(value: string) {
     )
   )
     return true;
+  // 날짜+시각 줄은 숫자가 12자리 넘게 붙어도 카드번호가 아니다. 기울어진 사진에서 라벨이 깨져 읽혀도(예: "HUT:") 날짜로 본다.
   if (
-    /^((결제|거래|승인|판매|발행|구입)(일시|일자|일|시간)|날짜|DATE)?[:：]?(20)?\d{2}[-./년]\d{1,2}[-./월]\d{1,2}일?[(]?\d{1,2}:\d{2}(:\d{2})?\)?$/.test(
+    /^((결제|거래|승인|판매|발행|구입)(일시|일자|일|시간)|날짜|DATE|[^\d]{1,6})?[:：]?(20)?\d{2}[-./년]\d{1,2}[-./월]\d{1,2}일?[(]?\d{1,2}:\d{2}(:\d{2})?\)?$/.test(
       t,
     )
   )
@@ -111,22 +112,38 @@ function project(image: HTMLCanvasElement, lines: Line[]) {
   }
   // 카드 정보가 같은 줄에서 여러 조각으로 나뉘어 읽혀도 전체 폭을 다시 지운다.
   let hidden = 0;
+  const masks: Bounds[] = [];
   for (const line of lines) {
     const { x0, y0, x1, y1 } = line.bbox;
     const pad = Math.max(3, Math.ceil((y1 - y0) * 0.12));
     const privateLine = sensitive(line.text);
     if (privateLine || !keep.includes(line)) {
       ctx.fillStyle = privateLine ? "#213651" : "#eef1f5";
-      ctx.fillRect(
-        privateLine ? 0 : x0 - pad,
-        y0 - pad,
-        privateLine ? canvas.width : x1 - x0 + 2 * pad,
-        y1 - y0 + 2 * pad,
-      );
+      const box = {
+        x0: privateLine ? 0 : x0 - pad,
+        y0: y0 - pad,
+        x1: privateLine ? canvas.width : x1 + pad,
+        y1: y1 + pad,
+      };
+      ctx.fillRect(box.x0, box.y0, box.x1 - box.x0, box.y1 - box.y0);
+      masks.push(box);
       hidden++;
     }
   }
-  return { canvas, hidden };
+  return { canvas, hidden, masks };
+}
+
+// 재검사에서 우리가 칠한 가림 막대를 OCR이 숫자·기호로 잘못 읽는 경우가 있다(예: "~2222000022…").
+// 그 안은 원본 픽셀이 없으므로, 줄 영역의 절반 이상이 가림 막대 안이면 재검사 대상에서 뺀다.
+function insideMask(line: Line, masks: Bounds[]) {
+  const { x0, y0, x1, y1 } = line.bbox;
+  const area = Math.max(1, (x1 - x0) * (y1 - y0));
+  const covered = masks.reduce((sum, m) => {
+    const w = Math.min(x1, m.x1) - Math.max(x0, m.x0);
+    const h = Math.min(y1, m.y1) - Math.max(y0, m.y0);
+    return sum + (w > 0 && h > 0 ? w * h : 0);
+  }, 0);
+  return covered / area >= 0.5;
 }
 export type MaskedPhoto = ReturnType<typeof project>;
 
@@ -152,7 +169,7 @@ export async function protect(image: HTMLCanvasElement): Promise<MaskedPhoto> {
       return (data.blocks ?? []).flatMap((b) => b.paragraphs.flatMap((p) => p.lines));
     }
     const masked = project(image, await scan(image));
-    const remaining = await scan(masked.canvas);
+    const remaining = (await scan(masked.canvas)).filter((l) => !insideMask(l, masked.masks));
     if (!remaining.some(allowed) || remaining.some((l) => sensitive(l.text))) throw new Error("check");
     return masked;
   };
