@@ -7,7 +7,7 @@ import { confirmReceipts, fetchNames, fetchReceipt, fetchReceipts, fetchVerify, 
 import { bizNoText, bucketOf, maskName, ruleChecks, won, type Bucket } from '../../_lib/format';
 import { Badge, ImageModal, LoadError } from '../../_ui/parts';
 
-const MONEY = new Set(['total', 'taxableSupply', 'taxFree', 'vat', 'expenseAmount']);
+const MONEY = new Set(['total', 'taxableSupply', 'taxFree', 'vat', 'expenseAmount', 'deposit', 'pointsUsed', 'cardPaid', 'couponDiscount']);
 function show(field: string, v: string | number | undefined | null) {
   if (v === undefined || v === null || v === '') return '-';
   if (MONEY.has(field)) return typeof v === 'number' ? won(v) : won(Number(String(v).replace(/[^0-9.-]/g, '')));
@@ -94,7 +94,7 @@ function Detail() {
             // eslint-disable-next-line @next/next/no-img-element
             <img src={r.imageUrl} alt="영수증 사진" className="ax-thumb" onClick={() => setZoom(true)} />
           ) : (
-            <div className="ax-thumb ax-thumb-empty">사진 없음</div>
+            <div className="ax-thumb ax-thumb-empty">{r.imagePath?.startsWith("private-receipts/") ? "원본 영수증은 비공개 보관 중입니다" : "사진 없음"}</div>
           )}
           <dl className="ax-kv">
             <dt>제출자</dt><dd>{maskName(r.employeeId)}</dd>
