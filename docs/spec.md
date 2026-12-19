@@ -169,10 +169,10 @@ export type VerifyResult = { receiptId: string; checks: FieldCheck[]; overall: C
 
 | 담당 | 브랜치 | 맡는 일 | 다른 사람에게 넘겨줄 것 |
 |---|---|---|---|
-| **A · 수안 (팀장, 인프라·통합)** | `feat/infra` | Next.js 세팅, Supabase 스키마·버킷·seed(계정과목, ERP 전표 엑셀), Vercel 배포, `lib/types.ts`·`lib/supabase.ts`, `api/upload`, `api/receipts`, 제공 API 프록시, PR 머지·통합 테스트, 제출 폼 | 11:30까지 타입·DB·배포 URL |
-| **B · 모바일** | `feat/mobile` | `/m/new` 전체 흐름(촬영→자동입력→확인→등록), 동반 인원·계정과목·프로젝트 선택 UI, 터치 수 줄이기 | 등록된 영수증 데이터 |
-| **C · AI·검증** | `feat/ai` | `api/analyze` 프롬프트·파싱, `lib/rules.ts`, `lib/compare.ts`, `lib/region.ts`, `api/verify`, 제공 영수증 15+5건으로 정확도 확인 | `VerifyResult` |
-| **D · 웹·발표** | `feat/web` | 첫 화면, `/w/employee` 표+엑셀, `/w/admin` 목록·상세 비교 화면(색 표시), 검증 확인, `api/export`, 디자인 가이드 적용, 피그마 발표자료·시연 캡처 | 시연 시나리오 |
+| **A · 최수안 (인프라·통합)** | `feat/infra` | Next.js 세팅, Supabase 스키마·버킷·seed(계정과목, ERP 전표 엑셀), Vercel 배포, `lib/types.ts`·`lib/supabase.ts`, `api/upload`, `api/receipts`, 제공 API 프록시, PR 머지·통합 테스트 | 11:30까지 타입·DB·배포 URL |
+| **B · 이소민 (모바일)** | `feat/mobile` | `/m/new` 전체 흐름(촬영→자동입력→확인→등록), 동반 인원·계정과목·프로젝트 선택 UI, 터치 수 줄이기 | 등록된 영수증 데이터 |
+| **C · 김유진 (팀장, AI·검증)** | `feat/ai` | `api/analyze` 프롬프트·파싱, `lib/rules.ts`, `lib/compare.ts`, `lib/region.ts`, `api/verify`, 제공 영수증 15+5건으로 정확도 확인, 제출 폼 | `VerifyResult` |
+| **D · 이자은 (웹·발표)** | `feat/web` | 첫 화면, `/w/employee` 표+엑셀, `/w/admin` 목록·상세 비교 화면(색 표시), 검증 확인, `api/export`, 디자인 가이드 적용, 피그마 발표자료·시연 캡처 | 시연 시나리오 |
 
 - B·D는 11:30 전까지 `lib/types.ts` 기준 **가짜 데이터로 화면 먼저** 만들고, A의 API가 나오면 연결.
 - C는 화면 없이 `rules.ts`를 순수 함수로 만들고 제공 영수증으로 바로 테스트.
