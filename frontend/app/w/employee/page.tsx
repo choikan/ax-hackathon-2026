@@ -4,13 +4,14 @@ import { assessPayment, pointCalc } from '@/lib/domestic';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { ReceiptRow } from '@/lib/types';
 import { deleteReceipt, downloadExcel, fetchDepts, fetchNames, fetchReceipts, personOf, updateReceipt, type Names, type ReceiptPatch } from '../_lib/data';
-import { maskName, ruleChecks, won } from '../_lib/format';
+import { ruleChecks, won } from '../_lib/format';
 import { Badge, ConfirmModal, LoadError } from '../_ui/parts';
 
 // 사용 내역 + 월말 취합. 로그인 없는 데모라 전체 내역을 불러와 월·부서·사원으로 골라 본다.
 // 사원 ID는 ERP 조직도 기준 '부서번호:이름' (조직도 API에 사번이 없음).
 
-const showName = (n: string) => (n === '데모 사원' ? n : maskName(n));
+/** 구분 코드(-8자리)는 떼고 보여 준다. 이름을 가릴지는 서버가 정한다 */
+const showName = (n: string) => n.replace(/-[0-9a-f]{8}$/, '');
 
 /** 정산 대상 월: 1~5일은 지난달(월말 마감 중), 그 뒤는 이번 달. 그 달에 내역이 없으면 가장 최근 내역의 달 */
 function settleMonth(rows: ReceiptRow[]): string {

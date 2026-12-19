@@ -1,3 +1,4 @@
+import { isPdf, pdfToCanvas } from "./pdf";
 // 기울어진 글줄의 경계가 같은 행에 최대한 모이는 각도를 찾는다.
 // 부분 영역을 자르지 않고 회전 후 가장자리까지 포함되도록 캔버스를 넓힌다.
 export function estimateTilt(gray: Uint8Array, width: number, height: number) {
@@ -85,7 +86,9 @@ export function enhance(gray: Uint8Array, width: number, out: Uint8ClampedArray)
   return { soft: sharp / gray.length < 0.002, blank: sharp < 15 && light - dark < 12 };
 }
 export async function decode(file: File) {
-  if (!file.size || file.size > 25 * 1024 * 1024 || !file.type.startsWith("image/")) throw new Error("file");
+  if (!file.size || file.size > 25 * 1024 * 1024) throw new Error("file");
+  if (isPdf(file)) return pdfToCanvas(file, 2000);
+  if (!file.type.startsWith("image/")) throw new Error("file");
   const bitmap = await createImageBitmap(file, { imageOrientation: "from-image" });
   try {
     const scale = Math.min(1, 2000 / Math.max(bitmap.width, bitmap.height));

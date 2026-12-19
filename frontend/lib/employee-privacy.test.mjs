@@ -26,3 +26,7 @@ test('같은 사람은 같은 ID, 가린 이름이 같아도 다른 사람은 �
   assert.notEqual(searchPeople(people, '홍길동', 'other')[0].employeeId, a.employeeId);
   assert.match(a.employeeId, /^10:홍\*\*-[0-9a-f]{8}$/);
 });
+test('설정을 켜면 전체 이름, 두 글자 조건은 그대로', () => {
+  assert.deepEqual(searchPeople(people, '홍길동', 'k', true), [{ employeeId: '10:홍길동', name: '홍길동', dept: '가상개발팀' }]);
+  assert.deepEqual(searchPeople(people, '홍', 'k', true), []);
+});

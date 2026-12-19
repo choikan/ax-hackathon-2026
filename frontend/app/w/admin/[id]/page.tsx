@@ -5,7 +5,7 @@ import { Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import { pointCalc } from '@/lib/domestic';
 import type { FieldCheck, ReceiptRow, VerifyResult } from '@/lib/types';
 import { analyzeReceipt, confirmReceipts, fetchNames, fetchReceipt, fetchReceipts, fetchVerify, markSampled, recordSeconds, type Names } from '../../_lib/data';
-import { bizNoText, bucketOf, maskName, ruleChecks, won, type Bucket } from '../../_lib/format';
+import { bizNoText, bucketOf, employeeName, maskName, ruleChecks, won, type Bucket } from '../../_lib/format';
 import { Badge, ImageModal, LoadError } from '../../_ui/parts';
 
 const MONEY = new Set(['total', 'taxableSupply', 'taxFree', 'vat', 'expenseAmount', 'deposit', 'pointsUsed', 'cardPaid', 'couponDiscount']);
@@ -146,11 +146,11 @@ function Detail() {
             <div className="ax-thumb ax-thumb-empty">{r.imagePath?.startsWith("private-receipts/") ? "원본 영수증은 비공개 보관 중입니다" : "사진 없음"}</div>
           )}
           <dl className="ax-kv">
-            <dt>제출자</dt><dd>{maskName(r.employeeId)}</dd>
+            <dt>제출자</dt><dd>{employeeName(r.employeeId)}</dd>
             <dt>지역</dt><dd>{r.regionCity ?? '-'}</dd>
             <dt>계정과목</dt><dd>{[r.accountCode && (names.account[r.accountCode] ?? r.accountCode), r.subAccountCode && (names.account[r.subAccountCode] ?? r.subAccountCode)].filter(Boolean).join(' > ') || '-'}</dd>
             <dt>프로젝트</dt><dd>{r.projectId ? names.project[r.projectId] ?? r.projectId : '-'}</dd>
-            <dt>동반 인원</dt><dd>{r.companionCount ? `${r.companionCount}명 (${r.companions.map((c) => ('externalName' in c ? maskName(c.externalName) : maskName(c.employeeName))).join(', ')})` : '없음'}</dd>
+            <dt>동반 인원</dt><dd>{r.companionCount ? `${r.companionCount}명 (${r.companions.map((c) => ('externalName' in c ? maskName(c.externalName) : c.employeeName)).join(', ')})` : '없음'}</dd>
             {!!r.fields.pointsUsed && (() => {
               const c = pointCalc(r.fields);
               return <><dt>포인트 처리</dt><dd className="ax-num">{c ? `차감 전 ${won(c.gross)}원 − 포인트 ${won(c.points)}원 = ${won(c.paid)}원` : `포인트 ${won(r.fields.pointsUsed)}원 · 차감 여부 확인 필요`}</dd></>;

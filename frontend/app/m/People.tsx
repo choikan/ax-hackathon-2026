@@ -4,7 +4,7 @@ import { employeeLabel, lookup, type Guest, type Option } from "./receipt";
 import s from "./mobile.module.css";
 
 export function guestLabel(g: Guest) {
-  return "externalName" in g ? g.externalName.slice(0, 1) + "** · 외부" : g.employeeName.slice(0, 1) + "**";
+  return "externalName" in g ? g.externalName.slice(0, 1) + "** · 외부" : g.employeeName;
 }
 
 export function People({

@@ -3,7 +3,7 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import { Suspense, useCallback, useEffect, useMemo, useState } from 'react';
 import type { ReceiptRow } from '@/lib/types';
 import { confirmReceipts, fetchReceipts, sampledIds, timeStats } from '../_lib/data';
-import { bucketOf, maskName, ruleChecks, won, type Bucket } from '../_lib/format';
+import { bucketOf, employeeName, ruleChecks, won, type Bucket } from '../_lib/format';
 import { Badge, LoadError } from '../_ui/parts';
 import { StatusBar, type Part } from '../_ui/StatusBar';
 
@@ -147,7 +147,7 @@ function AdminInbox() {
                     </td>
                   )}
                   <td><Badge status={r.verifyStatus} /></td>
-                  <td>{maskName(r.employeeId)}</td>
+                  <td>{employeeName(r.employeeId)}</td>
                   <td className="ax-num">{r.fields.paidAt ?? '-'}</td>
                   <td>{r.fields.vendor ?? '-'}</td>
                   <td className="r">{won(r.fields.total)}</td>

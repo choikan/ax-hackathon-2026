@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { sensitive } from "../privacy";
 import { scanReceipt } from "../scan";
 import { decode, jpeg } from "../preprocess";
+import { PdfError } from "../pdf";
 import { checked, confirmLabels, requiredChecks, type ConfirmKey, type Marks } from "../confirm";
 import { People, guestLabel } from "../People";
 import {
@@ -263,8 +264,12 @@ export default function MobileReceipt() {
             : "영수증과 대조하고 빈칸을 채워 주세요."),
       );
       go(1);
-    } catch {
+    } catch (e) {
       if (!active()) return;
+      if (e instanceof PdfError) {
+        setError(e.message); // 파일만 바꾸면 되므로 지금 화면에 머문다
+        return;
+      }
       if (attachOnly) {
         setError("사진을 열 수 없어요. 다른 사진을 선택하거나 사진 없이 계속하세요.");
         return;
@@ -425,7 +430,7 @@ export default function MobileReceipt() {
         hidden
         type="file"
         ref={album}
-        accept="image/*"
+        accept="image/*,application/pdf,.pdf"
         aria-label="앨범 사진"
         onChange={(e) => {
           void pick(e.target.files?.[0]);
@@ -436,7 +441,7 @@ export default function MobileReceipt() {
         hidden
         type="file"
         ref={attachment}
-        accept="image/*"
+        accept="image/*,application/pdf,.pdf"
         aria-label="증빙 사진만 첨부"
         onChange={(e) => {
           void pick(e.target.files?.[0], true);
@@ -480,7 +485,7 @@ export default function MobileReceipt() {
             직접 입력
           </button>
           <button type="button" className={s.link} onClick={() => album.current?.click()} disabled={!!busy}>
-            앨범 사진으로 스캔
+            앨범 사진·PDF로 스캔
           </button>
           <small>카드번호·소유자 이름은 등록 항목에서 제외해요.</small>
         </section>

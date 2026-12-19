@@ -10,6 +10,13 @@ export function bizNoText(v?: string | null) {
 }
 
 /** 실명·사번 마스킹 (녹화 영상이 공개 폴더에 올라가므로). 홍길동 → 홍*동, E2024017 → E20****7 */
+/** 사원 ID('부서번호:이름' 또는 '부서번호:홍**-코드')에서 이름만. 가릴지는 서버가 정한다 */
+export function employeeName(id?: string | null) {
+  if (!id) return '-';
+  if (id === 'demo-employee') return '데모 사원';
+  const m = /^\d+:(.+?)(-[0-9a-f]{8})?$/.exec(id);
+  return m ? m[1] : maskName(id);
+}
 export function maskName(v?: string | null) {
   if (!v) return '-';
   if (v === 'demo-employee') return '데모 사원';
