@@ -1,3 +1,5 @@
+import { modeNames, paymentOf, type Payment } from '@/lib/domestic';
+import { needsReview } from '@/lib/receipts';
 import * as XLSX from 'xlsx';
 import { supabaseAdmin } from '@/lib/supabase';
 import { fail, serverError } from '@/lib/http';
@@ -9,7 +11,7 @@ export const runtime = 'nodejs';
 
 const STATUS: Record<string, string> = { unverified: '검증 전', match: '정상', warn: '확인 필요', mismatch: '불일치', confirmed: '검증 완료' };
 type Names = { account: Record<string, string>; project: Record<string, string> };
-type Flat = {
+type Flat = Payment & {
   paidAt?: string | null; vendor?: string | null; bizNo?: string | null; approvalNo?: string | null;
   total?: number | null; taxableSupply?: number | null; taxFree?: number | null; vat?: number | null; expenseAmount?: number | null;
   accountCode?: string | null; subAccountCode?: string | null; projectId?: string | null; regionCity?: string | null;
@@ -34,9 +36,14 @@ function sheet(rows: Flat[], names: Names) {
     지역: r.regionCity ?? '',
     '동반 인원': r.companionCount,
     상태: STATUS[r.verifyStatus] ?? r.verifyStatus,
+    '포인트 사용액': r.pointsUsed ?? null,
+    '포인트 적용 방식': r.pointMode ? modeNames[r.pointMode] : '',
+    '카드 승인금액': r.cardPaid ?? null,
+    '쿠폰 할인금액': r.couponDiscount ?? null,
+    보증금: r.deposit ?? null,
   }));
   const ws = XLSX.utils.json_to_sheet(data);
-  ws['!cols'] = [12, 20, 14, 12, 14, 14, 10, 10, 14, 14, 14, 18, 8, 10, 10].map((wch) => ({ wch }));
+  ws['!cols'] = [12, 20, 14, 12, 14, 14, 10, 10, 14, 14, 14, 18, 8, 10, 14, 16, 30, 16, 16, 12].map((wch) => ({ wch }));
   const wb = XLSX.utils.book_new();
   XLSX.utils.book_append_sheet(wb, ws, '영수증내역');
   const buf = XLSX.write(wb, { type: 'buffer', bookType: 'xlsx' }) as Buffer;
@@ -68,8 +75,9 @@ export async function GET(req: Request) {
     if (error) throw error;
     const names: Names = { account: Object.fromEntries((acc ?? []).map((a: any) => [a.code, a.name])), project: {} };
     const rows: Flat[] = (data ?? []).map((r: any) => ({
+      ...paymentOf(r.ai_raw?.mobilePayment),
       paidAt: r.paid_at, vendor: r.vendor, bizNo: r.biz_no, approvalNo: r.approval_no,
-      total: r.total, taxableSupply: r.taxable_supply, taxFree: r.tax_free, vat: r.vat, expenseAmount: r.expense_amount,
+      total: r.total, taxableSupply: r.taxable_supply, taxFree: r.tax_free, vat: r.vat, expenseAmount: r.verify_status !== 'confirmed' && needsReview(r) ? null : r.expense_amount,
       accountCode: r.account_code, subAccountCode: r.sub_account_code, projectId: r.project_id, regionCity: r.region_city,
       companionCount: (r.receipt_companions ?? []).length, verifyStatus: r.verify_status,
     }));
