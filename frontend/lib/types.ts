@@ -76,3 +76,13 @@ export type ProjectLookup = { projectId: string; name: string };
 
 /** 실패 응답은 항상 이 모양 (한국어 메시지) */
 export type ApiError = { error: string };
+
+/** POST /api/analyze 응답. 못 읽으면 ok=false 이고 fields가 비어 있다 (빈 폼 + message 표시) */
+export type AnalyzeResponse = AiResult & {
+  ok: boolean;
+  message?: string;
+  expenseAmount: number | null; // 비용처리 금액
+  regionCity: string | null; // 시 단위 지역
+  checks: FieldCheck[]; // 금액 합계, 부가세, 사업자번호 검사
+  aiRaw: unknown; // 등록할 때 ReceiptCreate.aiRaw 로 그대로 전달
+};

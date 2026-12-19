@@ -66,6 +66,7 @@ npm run dev        # http://localhost:3000
 | 메서드 · 경로 | 하는 일 |
 |---|---|
 | `POST /api/upload` (form `file`) | 사진 → 비공개 버킷, `{ path, hash, url, duplicate, existingReceiptId }` |
+| `POST /api/analyze` (`{ path }`) | 업로드한 사진을 AI로 읽기 → `AnalyzeResponse` (항목, 신뢰도, 비용처리 금액, 지역, 검증 결과). 못 읽으면 `ok: false` + 빈 항목 |
 | `GET /api/receipts?employeeId=&month=YYYY-MM&status=` | 목록 (`ReceiptRow[]`, 사진은 10분 서명 URL) |
 | `POST /api/receipts` (`ReceiptCreate`) | 등록 + 동반 인원 + 변경 이력 |
 | `GET/PATCH/DELETE /api/receipts/:id` | 조회 / 수정(값이 바뀌면 검증 상태 초기화) / 삭제(사진 포함) |
