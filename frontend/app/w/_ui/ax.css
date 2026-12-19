@@ -131,3 +131,25 @@
 .ax-home-card { width: 100%; max-width: 520px; text-align: center; padding: 40px 32px; }
 .ax-home-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 32px; }
 .ax-home-actions .ax-btn { height: 52px; font-size: 16px; }
+
+/* ---- 회사 색 강하게 (가이드 2장 '쓰는 곳' 안에서만) ---- */
+/* #003B90 강조 글자: 제목·표 머리·핵심 숫자 */
+.ax-h1, .ax-h2 { color: var(--brand); }
+.ax-metric-value { color: var(--brand); }
+.ax-table thead th { color: var(--brand); border-bottom: 2px solid var(--blue-300); }       /* #6E96E3 강조 테두리 */
+.ax-kv dd { color: var(--brand); font-weight: 500; }
+.ax-check { accent-color: var(--brand); }
+/* #2F6FE0 선택 메뉴 hover */
+.ax-nav-item.is-active:hover { background: var(--accent); }
+.ax-tab.is-active:hover { background: var(--accent); }
+/* #E1EAFB 메뉴 hover / 보조 버튼, #BFD3F6 테두리·구분선 */
+.ax-nav { border-bottom: 1px solid var(--blue-200); }
+.ax-tabs { border: 1px solid var(--blue-200); }
+.ax-btn-secondary { border: 1px solid var(--blue-200); }
+.ax-section-head { padding-bottom: 16px; border-bottom: 1px solid var(--blue-200); }
+.ax-input:disabled { background: var(--blue-100); color: var(--text-muted); }
+/* #6E96E3 강조 테두리: 핵심 숫자 패널 왼쪽 띠, 선택 행, 사진 hover */
+.ax-metric { border-left: 4px solid var(--blue-300); padding-left: 12px; }
+.ax-table tbody tr.is-selected td:first-child, .ax-table tbody tr.is-link:hover td:first-child { box-shadow: inset 4px 0 0 var(--blue-300); }
+.ax-thumb:not(.ax-thumb-empty):hover { border-color: var(--blue-300); }
+/* #F5F8FE 옅은 면: 썸네일·모달·중립 배지 (이미 적용) */

@@ -76,7 +76,7 @@ function Detail() {
 
   return (
     <div className="ax-stack">
-      <div className="ax-section-head" style={{ marginBottom: 0 }}>
+      <div className="ax-section-head" style={{ marginBottom: 0, borderBottom: 0, paddingBottom: 0 }}>
         <Link href={`/w/admin?tab=${tab ?? bucketOf(r.verifyStatus)}`} className="ax-btn ax-btn-secondary">검토함으로</Link>
         <h1 className="ax-h1">{f.vendor ?? '거래처 없음'}</h1>
         <Badge status={r.verifyStatus} />

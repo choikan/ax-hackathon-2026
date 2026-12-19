@@ -75,10 +75,10 @@ function AdminInbox() {
       <h1 className="ax-h1">관리자 검토함</h1>
       {error && <LoadError message={error} onRetry={load} />}
       <div className="ax-metrics">
-        <div className="ax-panel"><div className="ax-metric-label">전체</div><div className="ax-metric-value is-brand">{rows ? rows.length : '-'}</div></div>
-        <div className="ax-panel"><div className="ax-metric-label">정상</div><div className="ax-metric-value is-success">{rows ? count.match : '-'}</div></div>
-        <div className="ax-panel"><div className="ax-metric-label">확인 필요</div><div className="ax-metric-value is-warning">{rows ? count.warn : '-'}</div></div>
-        <div className="ax-panel"><div className="ax-metric-label">불일치</div><div className="ax-metric-value is-danger">{rows ? count.mismatch : '-'}</div></div>
+        <div className="ax-panel"><div className="ax-metric"><div className="ax-metric-label">전체</div><div className="ax-metric-value is-brand">{rows ? rows.length : '-'}</div></div></div>
+        <div className="ax-panel"><div className="ax-metric"><div className="ax-metric-label">정상</div><div className="ax-metric-value is-success">{rows ? count.match : '-'}</div></div></div>
+        <div className="ax-panel"><div className="ax-metric"><div className="ax-metric-label">확인 필요</div><div className="ax-metric-value is-warning">{rows ? count.warn : '-'}</div></div></div>
+        <div className="ax-panel"><div className="ax-metric"><div className="ax-metric-label">불일치</div><div className="ax-metric-value is-danger">{rows ? count.mismatch : '-'}</div></div></div>
       </div>
       <section className="ax-panel">
         <div className="ax-section-head">

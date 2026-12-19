@@ -42,7 +42,7 @@ export default function EmployeePage() {
 
   return (
     <div className="ax-stack">
-      <div className="ax-section-head">
+      <div className="ax-section-head" style={{ borderBottom: 0, paddingBottom: 0, marginBottom: 0 }}>
         <h1 className="ax-h1 ax-grow">내 사용 내역</h1>
         <Link href="/m/new" className="ax-btn ax-btn-primary">영수증 등록</Link>
       </div>
