@@ -2,12 +2,18 @@
 import Link from 'next/link';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import type { ReceiptRow } from '@/lib/types';
-import { downloadExcel, fetchNames, fetchReceipts, isMock, type Names } from '../_lib/data';
+import { downloadExcel, fetchNames, fetchReceipt, fetchReceipts, isMock, type Names } from '../_lib/data';
 import { won } from '../_lib/format';
 import { Badge, LoadError } from '../_ui/parts';
 
-// 데모: 로그인 없이 사원은 demo-employee 고정 (스펙 1절)
-const EMPLOYEE_ID = 'demo-employee';
+// 데모 기본값은 유지하되 모바일 등록 직후에는 같은 탭의 등록 사원으로 조회한다.
+const DEFAULT_EMPLOYEE = 'demo-employee';
+async function registeredEmployee() {
+  let id: string | null;
+  try { id = sessionStorage.getItem('ax-last-receipt'); } catch { return DEFAULT_EMPLOYEE; }
+  if (!id || !/^[0-9a-f-]{36}$/i.test(id)) return DEFAULT_EMPLOYEE;
+  return (await fetchReceipt(id)).employeeId || DEFAULT_EMPLOYEE;
+}
 
 export default function EmployeePage() {
   const [rows, setRows] = useState<ReceiptRow[] | null>(null);
@@ -15,14 +21,24 @@ export default function EmployeePage() {
   const [error, setError] = useState('');
   const [month, setMonth] = useState('');
   const [busy, setBusy] = useState(false);
+  const [employeeId, setEmployeeId] = useState(DEFAULT_EMPLOYEE);
 
   const load = useCallback(() => {
     setError('');
     setRows(null);
-    fetchReceipts({ employeeId: isMock() ? undefined : EMPLOYEE_ID })
-      .then(setRows)
-      .catch((e) => setError(e.message));
-    fetchNames().then(setNames);
+    let active = true;
+    const mock = isMock();
+    (mock ? Promise.resolve(DEFAULT_EMPLOYEE) : registeredEmployee())
+      .then(async (id) => {
+        const data = await fetchReceipts({ employeeId: mock ? undefined : id });
+        if (active) {
+          setEmployeeId(id);
+          setRows(data);
+        }
+      })
+      .catch((e) => { if (active) setError(e.message); });
+    fetchNames().then((value) => { if (active) setNames(value); });
+    return () => { active = false; };
   }, []);
   useEffect(load, [load]);
 
@@ -32,7 +48,7 @@ export default function EmployeePage() {
   async function onExport() {
     setBusy(true);
     try {
-      await downloadExcel({ employeeId: EMPLOYEE_ID, month }, shown, names);
+      await downloadExcel({ employeeId, month }, shown, names);
     } catch (e) {
       alert((e as Error).message);
     } finally {
@@ -55,6 +71,7 @@ export default function EmployeePage() {
           <input type="month" className="ax-input" value={month} onChange={(e) => setMonth(e.target.value)} aria-label="월 선택" />
           <button className="ax-btn ax-btn-secondary" onClick={onExport} disabled={busy || !shown.length}>{busy ? '만드는 중' : '엑셀 내보내기'}</button>
         </div>
+        {shown.some(r => r.expenseAmount == null) && <p className="ax-muted">비용처리 금액이 미확정인 거래는 합계에서 제외됩니다.</p>}
         <div className="ax-table-wrap">
           <table className="ax-table">
             <thead>
@@ -69,7 +86,11 @@ export default function EmployeePage() {
                 <tr key={r.id}>
                   <td className="ax-num">{r.fields.paidAt ?? '-'}</td>
                   <td>{r.fields.vendor ?? '-'}</td>
-                  <td className="r">{won(r.fields.total)}</td>
+                  <td className="r">{won(r.fields.total)}
+                    {!!r.fields.pointsUsed && <div className="ax-muted">포인트 {won(r.fields.pointsUsed)}원</div>}
+                    {!!r.fields.couponDiscount && <div className="ax-muted">쿠폰 {won(r.fields.couponDiscount)}원</div>}
+                    {r.fields.cardPaid != null && r.fields.cardPaid !== r.fields.total && <div className="ax-muted">카드 {won(r.fields.cardPaid)}원</div>}
+                  </td>
                   <td className="r">{won(r.fields.taxableSupply)}</td>
                   <td className="r">{won(r.fields.taxFree)}</td>
                   <td className="r">{won(r.fields.vat)}</td>
