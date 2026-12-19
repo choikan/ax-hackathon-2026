@@ -8,3 +8,4 @@ pillow
 openai
 python-dotenv
 google-genai
+numpy

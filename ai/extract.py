@@ -2,7 +2,7 @@
 - text: PDF 텍스트 레이어가 있는 카드 매출전표는 정규식으로 바로 파싱 (AI 불필요)
 - image: 나머지는 이미지로 내보내서 VLM에 보냄. 위치(파일, 페이지, 순번)를 근거로 남김
 카드번호는 저장하지 않는다."""
-import os, re, io, sys, json, zipfile, hashlib
+import os, re, io, sys, json, uuid, zipfile, hashlib
 import pymupdf as fitz
 from pptx import Presentation
 from pptx.enum.shapes import MSO_SHAPE_TYPE
@@ -12,6 +12,26 @@ MIN_SIDE = 200  # 아이콘, 로고 같은 작은 이미지는 버림
 
 def voucher_of(path):
     m = VOUCHER_RE.search(os.path.basename(path)); return m.group(1) if m else None
+
+def image_base(path, outdir):
+    """뽑아낼 사진 이름의 앞부분. 파일 내용의 해시를 넣어 이름이 비슷한 다른 파일의 사진을 덮어쓰지 않게 한다"""
+    with open(path, "rb") as f: h = hashlib.sha1(f.read()).hexdigest()[:10]
+    return f"{outdir}/{voucher_of(path) or '번호없음'}_{h}"
+
+def put(fn, write):
+    """임시 이름으로 쓰고 바꿔 끼운다. 같은 파일을 동시에 검증해도 쓰다 만 사진을 읽지 않는다"""
+    if os.path.exists(fn): return fn        # 이름에 내용 해시가 있어 이미 있으면 같은 사진이다
+    tmp = f"{os.path.splitext(fn)[0]}.{uuid.uuid4().hex[:8]}{os.path.splitext(fn)[1]}"; write(tmp)
+    try: os.replace(tmp, fn)
+    except PermissionError:                 # 윈도우: 다른 요청이 먼저 만들어 읽는 중
+        os.remove(tmp)
+        if not os.path.exists(fn): raise
+    return fn
+
+def put_bytes(fn, data):
+    def write(tmp):
+        with open(tmp, "wb") as f: f.write(data)
+    return put(fn, write)
 
 def num(s): return int(s.replace(",", "")) if s else None
 
@@ -31,7 +51,7 @@ def parse_bc_text(block):
     )
 
 def from_pdf(path, outdir):
-    units, d = [], fitz.open(path)
+    units, d, base = [], fitz.open(path), image_base(path, outdir)
     for pno, page in enumerate(d, 1):
         text = page.get_text()
         blocks = [b for b in re.split(r"(?=비씨카드 매출전표)", text) if "승인번호" in b]
@@ -48,10 +68,10 @@ def from_pdf(path, outdir):
             except Exception: pass
         if len(imgs) >= 2:      # 페이지에 영수증 사진이 따로따로 붙어 있음 → 개별 이미지
             for i, pix in enumerate(imgs, 1):
-                fn = f"{outdir}/{voucher_of(path)}_p{pno}_{i}.png"; pix.save(fn)
+                fn = put(f"{base}_p{pno}_{i}.png", pix.save)
                 units.append(dict(kind="image", loc=f"p{pno}-{i}", file=fn, multi=False))
         else:                   # 스캔 1장 또는 벡터 페이지 → 페이지 전체 렌더링, 영수증 여러 장일 수 있음
-            fn = f"{outdir}/{voucher_of(path)}_p{pno}.png"; page.get_pixmap(dpi=200).save(fn)
+            fn = put(f"{base}_p{pno}.png", page.get_pixmap(dpi=200).save)
             units.append(dict(kind="image", loc=f"p{pno}", file=fn, multi=True,
                               label=text.strip()[:80] or None))
     return units
@@ -63,22 +83,21 @@ def _pictures(shapes):
         elif sh.shape_type == MSO_SHAPE_TYPE.PICTURE: yield sh
 
 def from_pptx(path, outdir):
-    units, pr = [], Presentation(path)
+    units, pr, base = [], Presentation(path), image_base(path, outdir)
     for sno, s in enumerate(pr.slides, 1):
         labels = [sh.text_frame.text.strip() for sh in s.shapes if sh.has_text_frame and sh.text_frame.text.strip()]
         pics = list(_pictures(s.shapes))
         pics.sort(key=lambda sh: (round((sh.top or 0) / 5e5), sh.left or 0))  # 위에서 아래, 왼쪽에서 오른쪽
         for i, sh in enumerate(pics, 1):
-            ext = sh.image.ext; fn = f"{outdir}/{voucher_of(path)}_s{sno}_{i}.{ext}"
-            open(fn, "wb").write(sh.image.blob)
+            fn = put_bytes(f"{base}_s{sno}_{i}.{sh.image.ext}", sh.image.blob)
             units.append(dict(kind="image", loc=f"슬라이드{sno}-{i}", file=fn, multi=False,
                               label=" / ".join(labels)[:300] or None))
     return units
 
 def from_xlsx(path, outdir):
-    units, z = [], zipfile.ZipFile(path)
+    units, z, base = [], zipfile.ZipFile(path), image_base(path, outdir)
     for i, n in enumerate(sorted(x for x in z.namelist() if x.startswith("xl/media/")), 1):
-        fn = f"{outdir}/{voucher_of(path)}_x{i}{os.path.splitext(n)[1]}"; open(fn, "wb").write(z.read(n))
+        fn = put_bytes(f"{base}_x{i}{os.path.splitext(n)[1]}", z.read(n))
         units.append(dict(kind="image", loc=f"이미지{i}", file=fn, multi=True))
     return units
 

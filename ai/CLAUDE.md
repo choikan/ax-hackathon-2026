@@ -13,6 +13,7 @@ ERP 전표 엑셀 1개와 영수증 원본 여러 개(PDF, PPTX, XLSX)를 받아
 | `vlm.py` | AI 호출은 여기 한 곳. 공급자는 `.env`로 전환 |
 | `match.py` | 매칭과 판정 규칙 (AI 없이 항상 같은 결과) |
 | `pipeline.py` | 전체 실행. AI별 판독 캐시와 결과는 `data/private/out/` |
+| `recheck.py` | 일치로 나오지 않은 영수증만 보정한 사진으로 한 번 더 읽어 비교. 끄려면 `NO_RECHECK=1` |
 | `api.py` | FastAPI 서버 |
 | `evaluate.py` | 개발 전용 채점. '확인 필요'는 탐지로 세지 않는다 |
 
@@ -23,7 +24,7 @@ pip install -r requirements.txt
 cp ../.env.example ../.env      # 이미 있으면 생략. VLM_PROVIDER와 키 입력
 uvicorn api:app --port 8000     # http://localhost:8000/docs
 python pipeline.py 전표.xlsx 영수증파일들...
-python -m unittest test_match
+python -m unittest test_match test_recheck test_pipeline test_erp_parse
 ```
 Windows에서는 `PYTHONUTF8=1`을 켠다.
 

@@ -1,5 +1,6 @@
 """같은 전표번호 안에서 영수증과 ERP 결제 건을 짝짓고 판정한다."""
 import re, difflib
+from recheck import FIELDS
 
 TRANSIT = re.compile(r"택시|모빌리티|티머니|버스|철도|코레일|고속|KTX|SRT|항공")
 
@@ -110,6 +111,9 @@ def judge(r, t):
             notes.append(dict(item="기타 금액", receipt=rest, reason=f"단수할인 {won(-rest)}으로 추정"))
         elif rest:
             unsure.append(dict(item="영수증 합계", receipt=total, reason=f"영수증 세부 금액의 합이 총액과 {won(abs(rest))} 다름. 판독 오류 가능"))
+    if diffs and r.get("conflict"):
+        unsure.append(dict(item="판독", reason="두 번 읽은 값이 다름: " + ", ".join(
+            f"{FIELDS[k]} {r.get(k)} / {v}" for k, v in r["conflict"].items())))
     if diffs and r.get("confidence") == "low" and not solid:
         unsure.append(dict(item="판독", reason="영수증이 흐리거나 잘려 판독 신뢰도가 낮음"))
     if not date_ok and not vendor_ok:

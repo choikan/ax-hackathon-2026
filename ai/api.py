@@ -8,6 +8,7 @@ from fastapi.responses import FileResponse
 HERE = os.path.dirname(os.path.abspath(__file__)); ROOT = os.path.dirname(HERE)
 sys.path.insert(0, HERE)
 from pipeline import run, OUT  # noqa: E402
+from erp_parse import ErpFormatError  # noqa: E402
 
 app = FastAPI(title="영수증 검증 API")
 app.add_middleware(CORSMiddleware, allow_origins=["*"], allow_methods=["*"], allow_headers=["*"])
@@ -35,6 +36,8 @@ def verify(erp: UploadFile = File(...), receipts: list[UploadFile] = File(...)):
     files = [_save(f, job) for f in receipts]
     try:
         result = run(erp_path, files, use_vlm=not os.getenv("NO_VLM"))
+    except ErpFormatError as e:
+        raise HTTPException(400, str(e))
     except Exception as e:
         raise HTTPException(500, f"검증 중 오류가 났습니다: {e}")
     summary = {"일치": 0, "불일치": 0, "확인 필요": 0}
