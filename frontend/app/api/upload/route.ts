@@ -40,7 +40,8 @@ export async function POST(req: Request) {
       .maybeSingle();
     if (dupErr) throw dupErr;
 
-    const path = `${new Date().toISOString().slice(0, 7)}/${hash}.${ext}`;
+    const full = form?.get('fullReceipt') === '1';
+    const path = `${full ? 'private-receipts/' : ''}${new Date().toISOString().slice(0, 7)}/${hash}.${ext}`;
     if (!existing) {
       const { error } = await db.storage.from(BUCKET).upload(path, buf, { contentType: file.type, upsert: true });
       if (error) throw error;
@@ -48,7 +49,7 @@ export async function POST(req: Request) {
     return NextResponse.json({
       path,
       hash,
-      url: existing ? null : await signedUrl(path),
+      url: existing || full ? null : await signedUrl(path),
       duplicate: Boolean(existing),
       existingReceiptId: existing?.id ?? null,
     });
