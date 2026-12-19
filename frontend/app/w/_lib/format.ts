@@ -32,6 +32,15 @@ export const STATUS: Record<ReceiptRow['verifyStatus'], { text: string; cls: str
   confirmed: { text: '검증 완료', cls: 'ax-badge-info' },
 };
 
+/** 사원 화면용 상태 문구: 내부 판정어(불일치 등) 대신 사원이 할 일을 알려 준다 */
+export const EMP_STATUS: Record<ReceiptRow['verifyStatus'], { text: string; cls: string }> = {
+  unverified: { text: '재무팀 확인 전', cls: 'ax-badge-neutral' },
+  match: { text: '확인 대기', cls: 'ax-badge-neutral' },
+  warn: { text: '재무팀 확인 중', cls: 'ax-badge-warning' },
+  mismatch: { text: '수정 필요', cls: 'ax-badge-danger' },
+  confirmed: { text: '확인 완료', cls: 'ax-badge-success' },
+};
+
 /** 영수증 자체 규칙 검산 (스펙 4절). C의 lib/rules.ts가 나오면 그 결과를 우선한다. 실패는 '확인 필요'로 본다 */
 export type RuleLine = { label: string; ok: boolean | null; detail: string };
 export function ruleChecks(f: Partial<ReceiptFields>): RuleLine[] {

@@ -1,16 +1,42 @@
 'use client';
 import Link from 'next/link';
 import { assessPayment } from '@/lib/domestic';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { ReceiptRow } from '@/lib/types';
 import { deleteReceipt, downloadExcel, fetchDepts, fetchNames, fetchReceipts, personOf, updateReceipt, type Names, type ReceiptPatch } from '../_lib/data';
-import { maskName, won } from '../_lib/format';
+import { maskName, ruleChecks, won } from '../_lib/format';
 import { Badge, LoadError } from '../_ui/parts';
 
 // 사용 내역 + 월말 취합. 로그인 없는 데모라 전체 내역을 불러와 월·부서·사원으로 골라 본다.
 // 사원 ID는 ERP 조직도 기준 '부서번호:이름' (조직도 API에 사번이 없음).
 
 const showName = (n: string) => (n === '데모 사원' ? n : maskName(n));
+
+/** 정산 대상 월: 1~5일은 지난달(월말 마감 중), 그 뒤는 이번 달. 그 달에 내역이 없으면 가장 최근 내역의 달 */
+function settleMonth(rows: ReceiptRow[]): string {
+  const now = new Date(Date.now() + 9 * 3600 * 1000); // KST
+  const d = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - (now.getUTCDate() <= 5 ? 1 : 0), 1));
+  const target = d.toISOString().slice(0, 7);
+  const months = rows.map((r) => (r.fields.paidAt ?? '').slice(0, 7)).filter((m) => /^\d{4}-\d{2}$/.test(m)).sort();
+  if (!months.length || months.includes(target)) return months.length ? target : '';
+  return months[months.length - 1];
+}
+
+/** 제출 전 점검: 재무팀에서 걸릴 만한 건을 사원이 먼저 고치게 한다 */
+function issuesOf(list: ReceiptRow[]): Map<string, string[]> {
+  const out = new Map<string, string[]>();
+  const add = (id: string, why: string) => out.set(id, [...(out.get(id) ?? []), why]);
+  const seen = new Map<string, string[]>();
+  for (const r of list) {
+    if (r.verifyStatus === 'confirmed') continue;
+    const bad = ruleChecks(r.fields).filter((x) => x.ok === false).map((x) => x.label);
+    if (bad.length) add(r.id, `${bad.join('·')} 확인`);
+    const key = [r.fields.paidAt, r.fields.total, (r.fields.vendor ?? '').replace(/\s/g, '')].join('|');
+    seen.set(key, [...(seen.get(key) ?? []), r.id]);
+  }
+  for (const ids of seen.values()) if (ids.length > 1) ids.forEach((id) => add(id, '같은 날·같은 금액 중복 의심'));
+  return out;
+}
 
 type Group = { key: string; label: string; dept: string; count: number; total: number; expense: number };
 
@@ -93,6 +119,8 @@ export default function EmployeePage() {
   const [editing, setEditing] = useState<ReceiptRow | null>(null);
   const [deleting, setDeleting] = useState('');
   const [notice, setNotice] = useState('');
+  const [onlyIssues, setOnlyIssues] = useState(false);
+  const monthSet = useRef(false);
 
   const load = useCallback(() => {
     setError('');
@@ -101,12 +129,19 @@ export default function EmployeePage() {
       .then((items) => {
         setRows(items);
         // 모바일 등록 직후 개인별 행을 선택한다. 선택 해제하면 팀 월말 전체 목록으로 돌아간다.
+        let last: ReceiptRow | undefined;
         try {
           const id = sessionStorage.getItem('ax-last-receipt');
-          const last = items.find((item) => item.id === id);
+          last = items.find((item) => item.id === id);
           if (last) setPerson(last.employeeId);
           sessionStorage.removeItem('ax-last-receipt');
         } catch { /* 저장소 미지원 시 기본 전체 보기 */ }
+        // 월 기본값: 방금 등록한 건이 있으면 그 달, 없으면 정산 대상 월
+        if (!monthSet.current) {
+          monthSet.current = true;
+          const lastMonth = (last?.fields.paidAt ?? '').slice(0, 7);
+          setMonth(/^\d{4}-\d{2}$/.test(lastMonth) ? lastMonth : settleMonth(items));
+        }
       })
       .catch((e) => setError(e.message));
     fetchNames().then(setNames);
@@ -116,10 +151,12 @@ export default function EmployeePage() {
 
   const who = useCallback((r: ReceiptRow) => personOf(r.employeeId, depts), [depts]);
   const inMonth = useMemo(() => (rows ?? []).filter((r) => !month || (r.fields.paidAt ?? '').startsWith(month)), [rows, month]);
+  const issues = useMemo(() => issuesOf(inMonth), [inMonth]);
   const shown = useMemo(
-    () => inMonth.filter((r) => (!dept || who(r).dept === dept) && (!person || r.employeeId === person)),
-    [inMonth, dept, person, who],
+    () => inMonth.filter((r) => (!dept || who(r).dept === dept) && (!person || r.employeeId === person) && (!onlyIssues || issues.has(r.id))),
+    [inMonth, dept, person, who, onlyIssues, issues],
   );
+  const issueCount = inMonth.filter((r) => (!dept || who(r).dept === dept) && (!person || r.employeeId === person) && issues.has(r.id)).length;
   const sum = (list: ReceiptRow[], k: (r: ReceiptRow) => number | null | undefined) => list.reduce((a, r) => a + (k(r) ?? 0), 0);
 
   // 월말 취합: 선택한 월 기준 부서별·개인별 건수와 합계
@@ -227,6 +264,14 @@ export default function EmployeePage() {
         </div>
         {shown.some(r => r.expenseAmount == null) && <p className="ax-muted">미확정 비용은 비용처리 합계에서 제외합니다.</p>}
         {notice && <div className="ax-alert ax-alert-info" role="status">{notice}</div>}
+        {issueCount > 0 && (
+          <div className="ax-alert ax-alert-warning" style={{ marginBottom: 12 }}>
+            <strong>제출 전 확인 {issueCount}건</strong>
+            <span>금액 검산이 안 맞거나 중복으로 보이는 내역이에요. 재무팀에 넘기기 전에 고쳐 주세요.</span>
+            <span className="ax-grow" />
+            <button className="ax-btn ax-btn-secondary" onClick={() => setOnlyIssues(!onlyIssues)}>{onlyIssues ? '전체 보기' : '이 건만 보기'}</button>
+          </div>
+        )}
         <div className="ax-table-wrap">
           <table className="ax-table">
             <thead>
@@ -257,10 +302,19 @@ export default function EmployeePage() {
                   <td>{r.projectId ? names.project[r.projectId] ?? r.projectId : '-'}</td>
                   <td>{r.regionCity ?? '-'}</td>
                   <td className="r">{r.companionCount ? `${r.companionCount}명` : '-'}</td>
-                  <td><Badge status={r.verifyStatus} /></td>
+                  <td>
+                    <Badge status={r.verifyStatus} forEmployee />
+                    {issues.has(r.id) && <div className="ax-muted" style={{ fontSize: 13, marginTop: 4, whiteSpace: 'nowrap' }}>{issues.get(r.id)!.join(', ')}</div>}
+                  </td>
                   <td style={{ whiteSpace: 'nowrap' }}>
-                    <button className="ax-btn ax-btn-secondary" onClick={() => setEditing(r)}>수정</button>{' '}
-                    <button className="ax-btn ax-btn-secondary" onClick={() => onDelete(r)}>{deleting === r.id ? '삭제 확인' : '삭제'}</button>
+                    {r.verifyStatus === 'confirmed' ? (
+                      <span className="ax-muted" title="재무팀이 확인을 마친 내역은 바꿀 수 없어요">수정 불가</span>
+                    ) : (
+                      <>
+                        <button className="ax-btn ax-btn-secondary" onClick={() => setEditing(r)}>수정</button>{' '}
+                        <button className="ax-btn ax-btn-secondary" onClick={() => onDelete(r)}>{deleting === r.id ? '삭제 확인' : '삭제'}</button>
+                      </>
+                    )}
                   </td>
                 </tr>
               ))}

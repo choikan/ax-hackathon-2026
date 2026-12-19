@@ -13,6 +13,32 @@ const RECEIPT_EXT = /\.(pdf|pptx|xlsx)$/i;
 
 type Row = Item & { key: string; voucher: string | null };
 
+const VOUCHER_RE = /(\d{8}-\d{4})/;
+type Pairing = { vouchers: string[]; missing: string[]; orphan: string[]; unnamed: string[]; error?: string };
+
+/** 검증 시작 전 짝 맞추기: 전표 엑셀의 전표번호와 영수증 파일명의 [전표번호]를 미리 맞춰 본다 (엔진과 같은 규칙: 첫 시트, '전표번호' 열) */
+async function pairFiles(erp: File, receipts: File[]): Promise<Pairing> {
+  const fromName = receipts.map((f) => ({ name: f.name, v: VOUCHER_RE.exec(f.name)?.[1] ?? null }));
+  const unnamed = fromName.filter((x) => !x.v).map((x) => x.name);
+  try {
+    const XLSX = await import('xlsx');
+    const wb = XLSX.read(await erp.arrayBuffer(), { type: 'array' });
+    const rows = XLSX.utils.sheet_to_json<unknown[]>(wb.Sheets[wb.SheetNames[0]], { header: 1 });
+    const col = (rows[0] ?? []).findIndex((h) => String(h ?? '').trim() === '전표번호');
+    if (col < 0) return { vouchers: [], missing: [], orphan: [], unnamed, error: '전표 엑셀 첫 시트에서 전표번호 열을 찾지 못했어요. 영수증 파일을 전표 칸에 넣지 않았는지 확인해 주세요.' };
+    const vouchers = [...new Set(rows.slice(1).map((r) => VOUCHER_RE.exec(String(r?.[col] ?? ''))?.[1]).filter((v): v is string => !!v))];
+    const have = new Set(fromName.map((x) => x.v).filter(Boolean));
+    return {
+      vouchers,
+      missing: vouchers.filter((v) => !have.has(v)),
+      orphan: fromName.filter((x) => x.v && !vouchers.includes(x.v)).map((x) => x.name),
+      unnamed,
+    };
+  } catch {
+    return { vouchers: [], missing: [], orphan: [], unnamed, error: '전표 엑셀을 읽지 못했어요. 파일이 열리는지 확인해 주세요.' };
+  }
+}
+
 const num = (v: unknown) => (typeof v === 'number' ? v : null);
 const rowNo = (r: Row) => r.tx_data?.cost_row ?? r.tx_data?.vat_row ?? null;
 const reasonOf = (r: Row) =>
@@ -127,6 +153,13 @@ export default function VerifyPage() {
   const [picked, setPicked] = useState<string | null>(null);
   const [zoom, setZoom] = useState<string | null>(null);
   const abort = useRef<AbortController | null>(null);
+  const [pairing, setPairing] = useState<Pairing | null>(null);
+  useEffect(() => {
+    if (!erp || !receipts.length) { setPairing(null); return; }
+    let live = true;
+    pairFiles(erp, receipts).then((p) => live && setPairing(p));
+    return () => { live = false; };
+  }, [erp, receipts]);
 
   const check = () => { setOnline(null); engineHealth().then(setOnline); };
   useEffect(() => {
@@ -144,8 +177,12 @@ export default function VerifyPage() {
   function show(r: EngineResult, isSample: boolean) {
     setResult(r);
     setSample(isSample);
-    setPicked(null);
-    setTab(TABS.find((t) => r.summary[t] > 0) ?? '일치');
+    // 결과가 나오면 첫 탭(보통 불일치)의 첫 거래 근거를 바로 펼친다
+    const first = TABS.find((t) => r.summary[t] > 0) ?? '일치';
+    setTab(first);
+    let key: string | null = null;
+    r.vouchers.some((v, i) => v.items.some((x, j) => (x.status === first ? ((key = `${i}-${j}`), true) : false)));
+    setPicked(key);
   }
 
   async function start() {
@@ -214,6 +251,20 @@ export default function VerifyPage() {
           </label>
         </div>
         <div className="ax-muted" style={{ marginTop: 8 }}>영수증 파일명에 [전표번호]가 있어야 해당 전표와 연결됩니다. 파일을 나누거나 자르지 않아도 됩니다.</div>
+        {pairing && !busy && (
+          <div className={`ax-alert ${pairing.error || pairing.missing.length || pairing.orphan.length ? 'ax-alert-warning' : 'ax-alert-info'}`} style={{ marginTop: 12, flexDirection: 'column', alignItems: 'flex-start', gap: 4 }}>
+            {pairing.error ? (
+              <span>{pairing.error}</span>
+            ) : (
+              <>
+                <strong>시작 전 확인 · 전표 {pairing.vouchers.length}건 중 영수증 파일이 있는 전표 {pairing.vouchers.length - pairing.missing.length}건</strong>
+                {pairing.missing.length > 0 && <span>영수증 파일이 없는 전표: {pairing.missing.join(', ')} (영수증 누락 의심)</span>}
+                {pairing.orphan.length > 0 && <span>전표 엑셀에 없는 번호의 파일: {pairing.orphan.join(', ')}</span>}
+              </>
+            )}
+            {pairing.unnamed.length > 0 && <span>파일명에 전표번호가 없는 파일 {pairing.unnamed.length}개는 금액·날짜로 전표를 찾아 연결해요: {pairing.unnamed.join(', ')}</span>}
+          </div>
+        )}
         <div style={{ display: 'flex', gap: 12, alignItems: 'center', marginTop: 16 }}>
           <button className="ax-btn ax-btn-primary" onClick={start} disabled={busy || !erp || !receipts.length}>{busy ? `검증 중 ${seconds}초` : '검증 시작'}</button>
           {busy && <button className="ax-btn ax-btn-secondary" onClick={() => abort.current?.abort()}>취소</button>}
