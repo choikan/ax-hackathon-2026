@@ -1,5 +1,6 @@
 import { createHash } from 'crypto';
 import { NextResponse } from 'next/server';
+import { rateLimit } from '@/lib/guard';
 import { BUCKET, signedUrl, supabaseAdmin } from '@/lib/supabase';
 import { fail, serverError } from '@/lib/http';
 
@@ -20,6 +21,8 @@ const EXT: Record<string, string> = {
  * 같은 사진(SHA-256 동일)이 이미 등록돼 있으면 duplicate=true 와 기존 영수증 id를 준다.
  */
 export async function POST(req: Request) {
+  const limited = rateLimit(req, 'upload', 30);
+  if (limited) return limited;
   try {
     const form = await req.formData().catch(() => null);
     const file = form?.get('file');

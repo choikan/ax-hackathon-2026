@@ -1,5 +1,6 @@
 import { sensitive } from '@/app/m/privacy';
 import { NextResponse } from 'next/server';
+import { rateLimit } from '@/lib/guard';
 import { AiError, aiInfo, visionJson } from '@/lib/ai';
 import { fail, serverError } from '@/lib/http';
 import { isReadable, normalizeAi } from '@/lib/parse-ai';
@@ -29,6 +30,8 @@ export function GET() {
 
 // 촬영 이미지는 저장 전 한 번만 분석한다. 기존 업로드 경로를 사용하는 요청도 지원한다.
 export async function POST(req: Request) {
+  const limited = rateLimit(req, 'analyze', 20);
+  if (limited) return limited;
   try {
     const direct = req.headers.get('content-type')?.startsWith('multipart/form-data');
     let imageBase64:string, mimeType:string;

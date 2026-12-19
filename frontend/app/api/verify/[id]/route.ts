@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { denyUnlessAdmin } from '@/lib/guard';
 import { supabaseAdmin } from '@/lib/supabase';
 import { fail, serverError } from '@/lib/http';
 import { buildChecks, fromAi, fromReceipt, fromVoucher, pickVoucher } from '@/lib/verify';
@@ -13,8 +14,10 @@ const STATUS = { ok: 'match', warn: 'warn', mismatch: 'mismatch' } as const;
  * 사원 입력 · AI 판독(ai_raw) · ERP 전표(erp_vouchers)를 비교하고 validation_results에 저장한다.
  * receipts.verify_status도 match/warn/mismatch로 바꾼다. 관리자가 이미 '검증 확인'한 건은 그대로 둔다.
  */
-async function verify(_req: Request, { params }: { params: Promise<{ id: string }> }) {
+async function verify(req: Request, { params }: { params: Promise<{ id: string }> }) {
   try {
+    const denied = denyUnlessAdmin(req);
+    if (denied) return denied;
     const { id } = await params;
     if (!UUID.test(id)) return fail('잘못된 영수증 번호예요.');
     const db = supabaseAdmin();

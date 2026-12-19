@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { denyUnlessAdmin } from '@/lib/guard';
 import { aiInfo } from '@/lib/ai';
 import { analyzeStored, PhotoError } from '@/lib/analyze';
 import { fail, serverError } from '@/lib/http';
@@ -16,8 +17,10 @@ const UUID = /^[0-9a-f-]{36}$/i;
  * 지역·해외 품목·주소는 비어 있을 때만 채운다. 이후 GET /api/verify/:id 가 이 판독값으로 비교한다.
  * → { ok, message?, regionCity }
  */
-export async function POST(_req: Request, { params }: { params: Promise<{ id: string }> }) {
+export async function POST(req: Request, { params }: { params: Promise<{ id: string }> }) {
   try {
+    const denied = denyUnlessAdmin(req);
+    if (denied) return denied;
     const { id } = await params;
     if (!UUID.test(id)) return fail('잘못된 영수증 번호예요.', 404);
     const db = supabaseAdmin();

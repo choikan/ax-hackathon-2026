@@ -2,6 +2,7 @@ import { modeNames, paymentOf } from '@/lib/domestic';
 import * as XLSX from 'xlsx';
 import { supabaseAdmin } from '@/lib/supabase';
 import { fail, serverError } from '@/lib/http';
+import { denyUnlessAdmin } from '@/lib/guard';
 import { toApiRow, RECEIPT_SELECT } from '@/lib/receipts';
 import { erpDepts, erpEnabled } from '@/lib/erp';
 import type { ReceiptRow } from '@/lib/types';
@@ -136,6 +137,8 @@ async function deptMap(): Promise<Depts> {
 
 /** GET /api/export?employeeId=&month=YYYY-MM → 입력목록 양식 엑셀 (DB에서 읽음) + 월말 합계 시트 */
 export async function GET(req: Request) {
+  const denied = denyUnlessAdmin(req);
+  if (denied) return denied;
   try {
     const sp = new URL(req.url).searchParams;
     const db = supabaseAdmin();
@@ -160,6 +163,7 @@ export async function GET(req: Request) {
 
 /** POST /api/export  body: { rows: ReceiptRow[], names, label? } → 화면에 보이는 행 그대로 (임시 데이터·필터 포함) */
 export async function POST(req: Request) {
+  // 화면에서 받은 행을 양식으로 바꿀 뿐 DB를 읽지 않는다 (목록 조회 단계에서 권한을 검사함)
   try {
     const body = (await req.json().catch(() => null)) as { rows?: ReceiptRow[]; names?: Names; label?: string } | null;
     if (!body || !Array.isArray(body.rows)) return fail('내보낼 내역이 없어요.');

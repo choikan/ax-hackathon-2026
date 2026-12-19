@@ -79,6 +79,18 @@ npm run dev        # http://localhost:3000
 | `GET /api/health` | DB 테이블 행 수·버킷 확인 |
 | `GET /api/verify/:id` | 사원 입력 · AI 판독(`ai_raw`) · ERP 전표 대조 → `VerifyResult`(+`voucherNo`). `validation_results`에 저장하고 `verify_status`를 match/warn/mismatch로 바꿈 (검증 확인된 건은 유지). 판정 기준은 `ai/match.py`와 같음: 금액 1원 차이도 불일치, 거래처·사업자번호 차이는 참고 |
 
+### 권한과 환경 분리 (`frontend/lib/guard.ts`)
+로그인 없이 접속하는 제출 조건에 맞춰, 환경 변수로 **공개 데모**와 **사내 검증 환경**을 나눈다.
+
+| 환경 | 설정 | 동작 |
+|---|---|---|
+| 공개 데모 (Vercel) | `ADMIN_CODE`, `REAL_DATA` 비움 | 누구나 사원·관리자 화면 체험. **가상 데이터만** 넣는다 |
+| 사내 검증 (노트북·사내망) | `REAL_DATA=1`, `ADMIN_CODE=…`, `AI_BASE_URL`=사내 LLM | 관리자 API는 `/w/login`에서 코드를 넣은 브라우저만 사용. 사내 LLM이 아닌 AI 호출은 서버에서 차단 |
+
+- 관리자 코드가 필요한 API: 전체 목록(`GET /api/receipts`, 사번 없이), `GET/PATCH/DELETE /api/receipts/:id`, `/api/confirm`, `GET /api/export`, `/api/verify/:id`, `/api/receipts/:id/analyze`
+- 검증 확인된 건은 수정·삭제를 서버에서 막는다(409). 감사 로그 작성자는 서버가 정한다(`admin`)
+- 업로드 분당 30회, AI 읽기 분당 20회, 등록 분당 30회, 로그인 분당 10회 제한 (IP 기준)
+
 ### AI 호출 (한곳에 모음: `frontend/lib/ai.ts`)
 
 `visionJson({ prompt, imageBase64, mimeType, schema })` → JSON. 모델 교체는 `.env`만 바꾼다.

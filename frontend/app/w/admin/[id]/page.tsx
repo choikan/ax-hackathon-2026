@@ -49,7 +49,7 @@ function Detail() {
     setReadMsg('');
     try {
       const res = await analyzeReceipt(r.id);
-      if (!res.ok) setReadMsg(res.message ?? '영수증을 읽지 못했어요.');
+      if (!res.ok) setReadMsg((res.message ?? '영수증을 읽지 못했어요.') + (res.reason ? ` (${res.reason})` : ''));
       else load();
     } catch (e) {
       setReadMsg((e as Error).message || 'AI를 부르지 못했어요. 잠시 뒤 다시 시도해 주세요.');

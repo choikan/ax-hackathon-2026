@@ -19,7 +19,7 @@ export async function confirmIds(ids: unknown, actor = 'admin') {
     const { error } = await db.from('receipts').update({ verify_status: 'confirmed' }).in('id', list);
     if (error) throw error;
     const logs = before.map((b) => ({
-      receipt_id: b.id, actor: String(actor).slice(0, 50), action: 'confirm',
+      receipt_id: b.id, actor: (String(actor).startsWith('admin') ? String(actor) : 'admin').slice(0, 50), action: 'confirm',
       before: { verify_status: b.verify_status }, after: { verify_status: 'confirmed' },
     }));
     const { error: lErr } = await db.from('audit_logs').insert(logs);
