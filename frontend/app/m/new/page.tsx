@@ -561,7 +561,7 @@ export default function MobileReceipt() {
             <h2>
               결제 금액 <small>원 단위</small>
             </h2>
-            <small>할인 후 합계 (포인트 결제분 포함)</small>
+            <small>영수증 합계 그대로 · 포인트는 따로 빼지 마세요</small>
             {field("total")}
             {suggested != null && (
               <div className={s.review}>
@@ -645,7 +645,7 @@ export default function MobileReceipt() {
             <div className={s.cost}>
               <div>
                 비용처리 금액{complete && review ? " (임시)" : ""}
-                <small>총 결제금액 − 부가세</small>
+                <small>{payment.pointsUsed ? "포인트 차감 전 금액 − 포인트 − 부가세" : "총 결제금액 − 부가세"}</small>
               </div>
               <strong>{cost === null ? "—" : won(cost)}</strong>
               <Tick

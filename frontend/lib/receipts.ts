@@ -1,5 +1,5 @@
 import 'server-only';
-import { assessPayment, extraKeys, paymentOf, type Payment } from './domestic';
+import { assessPayment, extraKeys, paymentOf, pointCalc, type Payment } from './domestic';
 import type { Companion, ReceiptCreate, ReceiptRow } from './types';
 import { signedUrl } from './supabase';
 import { digits, toInt } from './http';
@@ -65,6 +65,19 @@ export function companionRows(receiptId: string, list: Companion[] = []) {
     .filter(Boolean) as Record<string, unknown>[];
 }
 
+/**
+ * 비용처리 금액. DB 계산 컬럼(expense_amount = 총액 − 부가세)은 포인트를 모르므로,
+ * 포인트를 쓴 건은 (포인트 차감 전 구매금액 − 포인트) − 영수증 부가세로 다시 계산한다.
+ * 포인트 구분이 불확실하면 확인 전에는 비워 둔다 (임의로 비용 인정하지 않음).
+ */
+export function expenseOf(r: Record<string, any>): number | null {
+  const payment = paymentOf(r.ai_raw?.mobilePayment);
+  if (r.verify_status !== 'confirmed' && needsReview(r, payment)) return null;
+  if (r.is_foreign || (!payment.pointsUsed && payment.pointMode !== 'review')) return r.expense_amount ?? null;
+  const calc = pointCalc({ ...payment, total: r.total ?? undefined, vat: r.vat ?? 0 });
+  return calc?.expense ?? null;
+}
+
 export async function toApiRow(r: any): Promise<ReceiptRow> {
   const companions: Companion[] = (r.receipt_companions ?? []).map((c: any) =>
     c.external_name ? { externalName: c.external_name } : { employeeId: c.employee_id, employeeName: c.employee_name },
@@ -89,7 +102,7 @@ export async function toApiRow(r: any): Promise<ReceiptRow> {
       currency: r.currency ?? undefined,
       items: r.items ?? undefined,
     },
-    expenseAmount: r.verify_status !== 'confirmed' && needsReview(r) ? null : r.expense_amount,
+    expenseAmount: expenseOf(r),
     accountCode: r.account_code,
     subAccountCode: r.sub_account_code,
     projectId: r.project_id,

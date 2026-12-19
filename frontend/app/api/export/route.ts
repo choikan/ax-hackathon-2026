@@ -1,4 +1,4 @@
-import { modeNames, paymentOf } from '@/lib/domestic';
+import { modeNames, paymentOf, pointCalc } from '@/lib/domestic';
 import * as XLSX from 'xlsx';
 import { supabaseAdmin } from '@/lib/supabase';
 import { fail, serverError } from '@/lib/http';
@@ -30,6 +30,9 @@ function bizNo(v?: string | null) {
   return d.length === 10 ? `${d.slice(0, 3)}-${d.slice(3, 5)}-${d.slice(5)}` : v ?? '';
 }
 
+/** 회사가 실제 결제한 금액 = 포인트 차감 전 구매금액 − 사용 포인트. 포인트 구분이 불확실하면 영수증 총액 (상태는 확인 필요) */
+const paidOf = (r: ReceiptRow) => pointCalc(r.fields ?? {})?.paid ?? r.fields?.total ?? null;
+
 function line(r: ReceiptRow, names: Names, depts: Depts) {
   const f = r.fields ?? {};
   const day = f.paidAt ? new Date(`${f.paidAt}T00:00:00Z`).getUTCDay() : null;
@@ -47,13 +50,13 @@ function line(r: ReceiptRow, names: Names, depts: Depts) {
     가맹점명: f.vendor ?? '',
     '가맹점 사업자번호': bizNo(f.bizNo),
     가맹점종류: '',
-    승인금액: f.total ?? null,
+    승인금액: paidOf(r),
     부가세: vat,
     부가세환급대상여부: vat > 0 ? 'Y' : 'N',
     부가세여부: vat > 0 ? 'Y' : 'N',
     면세여부: (f.taxFree ?? 0) > 0 ? 'Y' : 'N',
     불공제여부: f.isForeign ? 'Y' : '',
-    합계금액: f.total ?? null,
+    합계금액: paidOf(r),
     공급가액: f.taxableSupply ?? 0,
     비용계정: acc,
     비용구분: acc.startsWith('(판)') ? '판관' : acc.startsWith('(제)') ? '제조' : '',
@@ -73,7 +76,7 @@ function summary(rows: ReceiptRow[], depts: Depts) {
   const add = (key: string, base: { 구분: string; 이름: string; 부서: string }, r: ReceiptRow) => {
     const x = by.get(key) ?? { ...base, 건수: 0, 총결제금액: 0, 부가세: 0, 비용처리금액: 0 };
     x.건수 += 1;
-    x.총결제금액 += r.fields?.total ?? 0;
+    x.총결제금액 += paidOf(r) ?? 0;
     x.부가세 += r.fields?.vat ?? 0;
     x.비용처리금액 += r.expenseAmount ?? 0;
     by.set(key, x);
@@ -95,12 +98,15 @@ function book(rows: ReceiptRow[], names: Names, depts: Depts, label: string) {
   // 재무팀의 ERP 입력목록 26열과 월말 합계는 그대로 유지한다.
   const detail = rows.map((r, index) => {
     const p = paymentOf(r.fields);
+    const calc = pointCalc(r.fields);
     return {
       '입력목록 행': index + 2,
       결제일: r.fields.paidAt ?? '',
       거래처: r.fields.vendor ?? '',
       지역: r.regionCity ?? '',
       '총 결제금액': r.fields.total ?? null,
+      '포인트 차감 전 구매금액': calc?.gross ?? null,
+      '비용 인정 결제금액': calc?.paid ?? null,
       '과세 공급가액': r.fields.taxableSupply ?? null,
       면세: r.fields.taxFree ?? null,
       부가세: r.fields.vat ?? null,

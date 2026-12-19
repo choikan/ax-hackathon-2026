@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { denyUnlessAdmin } from '@/lib/guard';
 import { supabaseAdmin } from '@/lib/supabase';
 import { fail, serverError } from '@/lib/http';
+import { paymentOf, pointCalc } from '@/lib/domestic';
 import { buildChecks, fromAi, fromReceipt, fromVoucher, pickVoucher } from '@/lib/verify';
 
 export const runtime = 'nodejs';
@@ -27,7 +28,9 @@ async function verify(req: Request, { params }: { params: Promise<{ id: string }
 
     const me = fromReceipt(r);
     // 후보 전표: 같은 총액 또는 같은 사업자번호 (전표가 아직 적재 안 됐으면 빈 목록)
-    const ors = [me.total !== null && `total.eq.${me.total}`, me.bizNo && `biz_no.eq.${me.bizNo}`].filter(Boolean).join(',');
+    // 포인트를 쓴 건은 ERP에 포인트를 뺀 금액이 적히므로 그 금액도 후보로 찾는다
+    const paid = pointCalc({ ...paymentOf(me), total: me.total ?? undefined })?.paid;
+    const ors = [me.total !== null && `total.eq.${me.total}`, paid != null && paid !== me.total && `total.eq.${paid}`, me.bizNo && `biz_no.eq.${me.bizNo}`].filter(Boolean).join(',');
     let vouchers: ReturnType<typeof fromVoucher>[] = [];
     if (ors) {
       const { data, error: vErr } = await db.from('erp_vouchers').select('*').or(ors).limit(200);

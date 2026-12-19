@@ -1,6 +1,6 @@
 'use client';
 import Link from 'next/link';
-import { assessPayment } from '@/lib/domestic';
+import { assessPayment, pointCalc } from '@/lib/domestic';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { ReceiptRow } from '@/lib/types';
 import { deleteReceipt, downloadExcel, fetchDepts, fetchNames, fetchReceipts, personOf, updateReceipt, type Names, type ReceiptPatch } from '../_lib/data';
@@ -38,6 +38,8 @@ function issuesOf(list: ReceiptRow[]): Map<string, string[]> {
   return out;
 }
 
+/** 회사가 실제 부담한 결제금액 (포인트 제외). 포인트 구분이 불확실하면 영수증 총액 */
+const paidOf = (r: ReceiptRow) => pointCalc(r.fields)?.paid ?? r.fields.total;
 type Group = { key: string; label: string; dept: string; count: number; total: number; expense: number };
 
 const EDIT_KEYS: { k: keyof ReceiptPatch; label: string; money?: boolean }[] = [
@@ -74,7 +76,7 @@ function EditModal({ row, onClose, onSaved }: { row: ReceiptRow; onClose: () => 
     fail('');
     try {
       const saved = await updateReceipt(row.id, patch);
-      onSaved(saved ?? { ...row, fields: { ...row.fields, ...patch }, expenseAmount: payment.review ? null : (patch.total ?? 0) - (patch.vat ?? 0), verifyStatus: payment.review ? 'warn' : 'unverified' });
+      onSaved(saved ?? { ...row, fields: { ...row.fields, ...patch }, expenseAmount: payment.review ? null : pointCalc({ ...row.fields, ...patch })?.expense ?? null, verifyStatus: payment.review ? 'warn' : 'unverified' });
     } catch (e) {
       fail((e as Error).message);
       setBusy(false);
@@ -173,7 +175,7 @@ export default function EmployeePage() {
       const e = byPerson.get(r.employeeId) ?? { key: r.employeeId, label: showName(p.name), dept: p.dept, count: 0, total: 0, expense: 0 };
       for (const g of [d, e]) {
         g.count += 1;
-        g.total += r.fields.total ?? 0;
+        g.total += paidOf(r) ?? 0;
         g.expense += r.expenseAmount ?? 0;
       }
       byDept.set(p.dept, d);
@@ -262,7 +264,7 @@ export default function EmployeePage() {
       <section className="ax-panel">
         <div className="ax-section-head">
           <h2 className="ax-h2">{shown.length}건</h2>
-          <span className="ax-muted ax-num">총 결제금액 {won(sum(shown, (r) => r.fields.total))}원 · 비용처리 합계 {won(sum(shown, (r) => r.expenseAmount))}원{shown.some((r) => r.expenseAmount == null) ? ' (미확정 제외)' : ''}</span>
+          <span className="ax-muted ax-num">총 결제금액 {won(sum(shown, paidOf))}원 · 비용처리 합계 {won(sum(shown, (r) => r.expenseAmount))}원{shown.some((r) => r.expenseAmount == null) ? ' (미확정 제외)' : ''}</span>
           <span className="ax-grow" />
           {(dept || person) && <button className="ax-btn ax-btn-secondary" onClick={() => { setDept(''); setPerson(''); }}>선택 해제</button>}
           <button className="ax-btn ax-btn-primary" onClick={onExport} disabled={busy || !shown.length}>{busy ? '만드는 중' : 'ERP 입력목록 엑셀 내보내기'}</button>
@@ -293,7 +295,8 @@ export default function EmployeePage() {
                   <td>{who(r).dept}</td>
                   <td>{r.fields.vendor ?? '-'}</td>
                   <td className="r">{won(r.fields.total)}
-                    {!!r.fields.pointsUsed && <div className="ax-muted">포인트 {won(r.fields.pointsUsed)}원</div>}
+                    {!!r.fields.pointsUsed && <div className="ax-muted">포인트 {won(r.fields.pointsUsed)}원{r.fields.pointMode === 'discount' ? ' (총액에서 차감됨)' : r.fields.pointMode === 'split' ? '' : ' · 확인 필요'}</div>}
+                    {(() => { const c = pointCalc(r.fields); return c && c.points > 0 ? <div className="ax-muted">비용 인정 {won(c.paid)}원</div> : null; })()}
                     {!!r.fields.couponDiscount && <div className="ax-muted">쿠폰 {won(r.fields.couponDiscount)}원</div>}
                     {r.fields.cardPaid != null && r.fields.cardPaid !== r.fields.total && <div className="ax-muted">카드 {won(r.fields.cardPaid)}원</div>}
                   </td>

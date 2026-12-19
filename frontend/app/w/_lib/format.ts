@@ -1,3 +1,4 @@
+import { sumByPoints } from '@/lib/domestic';
 // 화면 표시용 함수 (순수 함수). 금액·날짜 형식, 개인정보 마스킹, 상태 묶기.
 import type { ReceiptFields, ReceiptRow } from '@/lib/types';
 
@@ -48,7 +49,10 @@ export function ruleChecks(f: Partial<ReceiptFields>): RuleLine[] {
   const out: RuleLine[] = [];
   if (has(f.total) && has(f.taxableSupply) && has(f.vat) && has(f.taxFree)) {
     const sum = (f.taxableSupply ?? 0) + (f.vat ?? 0) + (f.taxFree ?? 0) + (f.deposit ?? 0);
-    out.push({ label: '합계', ok: sum === f.total, detail: sum === f.total ? '공급가액 + 부가세 + 면세·보증금 = 총액' : `공급가액 + 부가세 + 면세·보증금 = ${won(sum)}원, 총액 ${won(f.total)}원과 ${won(Math.abs((f.total ?? 0) - sum))}원 차이` });
+    const by = sumByPoints(sum, f);
+    if (sum !== f.total && by === 'ok') out.push({ label: '합계', ok: true, detail: `공급가액 + 부가세 + 면세·보증금 = 포인트 ${won(f.pointsUsed ?? 0)}원 차감 전 금액` });
+    else if (by === 'double') out.push({ label: '합계', ok: false, detail: '총액이 이미 포인트를 뺀 금액으로 보여요. 포인트 이중 차감 여부를 확인해 주세요' });
+    else out.push({ label: '합계', ok: sum === f.total, detail: sum === f.total ? '공급가액 + 부가세 + 면세·보증금 = 총액' : `공급가액 + 부가세 + 면세·보증금 = ${won(sum)}원, 총액 ${won(f.total)}원과 ${won(Math.abs((f.total ?? 0) - sum))}원 차이` });
   } else out.push({ label: '합계', ok: null, detail: '금액이 비어 있어 계산하지 못했어요' });
   if (f.isForeign) out.push({ label: '부가세 10%', ok: true, detail: '해외 영수증: 부가세 0, 전액 비용처리' });
   else if (has(f.taxableSupply)) {

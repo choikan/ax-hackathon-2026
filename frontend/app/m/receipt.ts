@@ -1,5 +1,5 @@
 import { sensitive } from "./privacy";
-import { assessPayment, extraKeys, extraLabels, isMode, paymentOf, type PointMode } from "../../lib/domestic";
+import { assessPayment, extraKeys, extraLabels, isMode, paymentOf, pointCalc, type PointMode } from "../../lib/domestic";
 export const labels = {
   vendor: "거래처",
   bizNo: "사업자등록번호",
@@ -30,9 +30,10 @@ export const money = new Set<Key>(["total", "taxableSupply", "taxFree", "vat", .
 export function won(n: number) {
   return n.toLocaleString("ko-KR") + "원";
 }
+/** 비용처리 금액 = (포인트 차감 전 구매금액 − 사용 포인트) − 영수증 부가세. 포인트 구분이 불확실하면 null */
 export function expense(d: Draft) {
-  if (!d.total || !d.vat || Number(d.total) < Number(d.vat)) return null;
-  return Number(d.total) - Number(d.vat);
+  if (!d.total || !d.vat) return null;
+  return pointCalc(fields(d))?.expense ?? null;
 }
 export function fields(d: Draft) {
   return {
