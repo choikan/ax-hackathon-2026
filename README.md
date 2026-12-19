@@ -73,6 +73,7 @@ npm run dev        # http://localhost:3000
 | `GET /api/accounts` | 계정과목 > 세부계정 2단 목록 |
 | `GET /api/lookup/employees?q=` · `/api/lookup/projects?q=` | 제공 API 프록시. URL이 없으면 `mock: true` 임시 목록 |
 | `GET /api/health` | DB 테이블 행 수·버킷 확인 |
+| `GET /api/verify/:id` | 사원 입력 · AI 판독(`ai_raw`) · ERP 전표 대조 → `VerifyResult`(+`voucherNo`). `validation_results`에 저장하고 `verify_status`를 match/warn/mismatch로 바꿈 (검증 확인된 건은 유지). 판정 기준은 `ai/match.py`와 같음: 금액 1원 차이도 불일치, 거래처·사업자번호 차이는 참고 |
 
 ### AI 호출 (한곳에 모음: `frontend/lib/ai.ts`)
 
