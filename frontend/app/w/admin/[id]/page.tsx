@@ -99,7 +99,7 @@ function Detail() {
   useEffect(() => {
     const h = (e: KeyboardEvent) => {
       const t = e.target as HTMLElement | null;
-      if (e.metaKey || e.ctrlKey || e.altKey || (t && /^(INPUT|TEXTAREA|SELECT|BUTTON)$/.test(t.tagName))) return;
+      if (e.repeat || e.metaKey || e.ctrlKey || e.altKey || (t && /^(INPUT|TEXTAREA|SELECT|BUTTON|A)$/.test(t.tagName))) return;
       if (zoom) return; // 확대 창이 열려 있으면 Esc는 창이 처리
       if (e.key === 'Enter') { e.preventDefault(); act.current(); }
       else if ((e.key === 'z' || e.key === 'Z') && hasImg.current) setZoom(true);
@@ -122,7 +122,7 @@ function Detail() {
 
   return (
     <div className="ax-stack">
-      <div className="ax-section-head" style={{ marginBottom: 0, borderBottom: 0, paddingBottom: 0 }}>
+      <div className="ax-page-head">
         <Link href={`/w/admin?tab=${tab ?? bucketOf(r.verifyStatus)}`} className="ax-btn ax-btn-secondary">검토함으로</Link>
         <h1 className="ax-h1">{f.vendor ?? '거래처 없음'}</h1>
         <Badge status={r.verifyStatus} />
@@ -131,7 +131,7 @@ function Detail() {
           <span className="ax-muted">검증 확인된 영수증이에요</span>
         ) : (
           <>
-            <span className="ax-muted ax-hint ax-kbd-hint">Enter 확인 · Z 확대 · Esc 목록</span>
+            <span className="ax-muted ax-hint ax-kbd-hint"><kbd>Enter</kbd> 확인 {r.imageUrl && <><kbd>Z</kbd> 확대 </>}<kbd>Esc</kbd> 목록</span>
             <button className="ax-btn ax-btn-primary" onClick={confirmAndNext} disabled={busy}>{busy ? '처리 중' : '검증 확인 후 다음 건'}</button>
           </>
         )}
@@ -139,9 +139,12 @@ function Detail() {
 
       <div className="ax-detail">
         <section className="ax-panel">
+          <div className="ax-section-head"><h2 className="ax-h2">제출 영수증</h2></div>
           {r.imageUrl ? (
-            // eslint-disable-next-line @next/next/no-img-element
-            <img src={r.imageUrl} alt="영수증 사진" className="ax-thumb" onClick={() => setZoom(true)} />
+            <button className="ax-zoom" aria-label="영수증 원본 확대" onClick={() => setZoom(true)}>
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src={r.imageUrl} alt="영수증 사진" className="ax-thumb" />
+            </button>
           ) : (
             <div className="ax-thumb ax-thumb-empty">{r.imagePath?.startsWith("private-receipts/") ? "원본 영수증은 비공개 보관 중입니다" : "사진 없음"}</div>
           )}
@@ -163,19 +166,19 @@ function Detail() {
           <section className="ax-panel">
             <div className="ax-section-head">
               <h2 className="ax-h2 ax-grow">ERP 전표 비교</h2>
-              {v && <span className="ax-muted">{bad ? `다른 항목 ${bad}개` : '모든 항목 일치'}</span>}
+              {!!v?.checks?.length && <span className="ax-muted">{bad ? `다른 항목 ${bad}개` : '모든 항목 일치'}</span>}
               <button className="ax-btn ax-btn-secondary" onClick={readWithAi} disabled={reading || !r.imagePath}>
                 {reading ? 'AI가 읽는 중' : r.aiSource === 'web' ? 'AI로 다시 읽기' : 'AI로 사진 읽기'}
               </button>
             </div>
             {r.aiSource !== undefined && <p className="ax-muted" style={{ margin: '0 0 12px' }}>
-              AI 판독 출처: {r.aiSource === 'web' ? '서버 AI가 사진을 직접 읽은 값' : r.aiSource === 'mobile' ? '휴대폰 자동 입력 값 (사원이 칸마다 확인함)' : '없음'}
+              AI 판독 출처 · {r.aiSource === 'web' ? '서버에서 사진 판독' : r.aiSource === 'mobile' ? '모바일 자동 입력 · 사원 확인' : '없음'}
             </p>}
             {readMsg && <div className="ax-alert ax-alert-warning" style={{ marginBottom: 16 }}>{readMsg}</div>}
             {noVoucher && <div className="ax-alert ax-alert-warning" style={{ marginBottom: 16 }}><strong>전표 없음</strong><span>일치하는 ERP 전표가 없습니다</span></div>}
             {v === null && <div className="ax-alert ax-alert-info" style={{ marginBottom: 16 }}>전표 비교 결과 없음</div>}
             <div className="ax-table-wrap" style={{ maxHeight: 'none' }}>
-              <table className="ax-table is-small">
+              <table className="ax-table ax-compare is-small">
                 <thead><tr><th>항목</th><th>사원 입력</th><th>AI 판독</th><th>ERP 전표</th><th>판정</th></tr></thead>
                 <tbody>
                   {visible.flatMap((c, i) => {
@@ -183,13 +186,17 @@ function Detail() {
                     const out = [
                       <tr key={i} className={tone}>
                         <td>{c.label}</td>
-                        <td className={MONEY.has(c.field) ? 'r' : 'ax-num'}>{show(c.field, c.receipt)}</td>
-                        <td className={MONEY.has(c.field) ? 'r' : 'ax-num'}>{show(c.field, c.ai)}</td>
-                        <td className={MONEY.has(c.field) ? 'r' : 'ax-num'}>{show(c.field, c.voucher)}</td>
+                        <td data-label="사원 입력" className={MONEY.has(c.field) ? 'r' : 'ax-num'}>{show(c.field, c.receipt)}</td>
+                        <td data-label="AI 판독" className={MONEY.has(c.field) ? 'r' : 'ax-num'}>{show(c.field, c.ai)}</td>
+                        <td data-label="ERP 전표" className={MONEY.has(c.field) ? 'r' : 'ax-num'}>{show(c.field, c.voucher)}</td>
                         <td>
-                          <span className={`ax-badge ${c.status === 'ok' ? 'ax-badge-success' : c.status === 'warn' ? 'ax-badge-warning' : 'ax-badge-danger'}`}>
-                            {c.status === 'ok' ? '일치' : c.status === 'warn' ? '확인 필요' : '불일치'}
-                          </span>
+                          {!v?.checks?.length ? (
+                            <span className="ax-badge ax-badge-neutral">비교 전</span>
+                          ) : (
+                            <span className={`ax-badge ${c.status === 'ok' ? 'ax-badge-success' : c.status === 'warn' ? 'ax-badge-warning' : 'ax-badge-danger'}`}>
+                              {c.status === 'ok' ? '일치' : c.status === 'warn' ? '확인 필요' : '불일치'}
+                            </span>
+                          )}
                         </td>
                       </tr>,
                     ];

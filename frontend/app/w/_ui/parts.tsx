@@ -1,7 +1,8 @@
 'use client';
+import Image from 'next/image';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import type { ReceiptRow } from '@/lib/types';
 import { EMP_STATUS, STATUS } from '../_lib/format';
 import { isMock, setMock } from '../_lib/data';
@@ -20,11 +21,11 @@ export function TopNav() {
     { href: '/w/verify', label: '전표 검증' },
   ];
   return (
-    <nav className="ax-nav">
-      <Link href="/" className="ax-nav-brand">영수증 관리</Link>
+    <nav className="ax-nav" aria-label="주요 메뉴">
+      <Link href="/" className="ax-nav-brand"><Image src="/enscape-logo.png" alt="enscape" className="ax-logo" width={242} height={75} unoptimized />영수증 관리</Link>
       <div className="ax-nav-menu">
         {items.map((it) => (
-          <Link key={it.href} href={it.href} className={`ax-nav-item${path.startsWith(it.href) ? ' is-active' : ''}`}>{it.label}</Link>
+          <Link key={it.href} href={it.href} aria-current={path.startsWith(it.href) ? "page" : undefined} className={`ax-nav-item${path.startsWith(it.href) ? ' is-active' : ''}`}>{it.label}</Link>
         ))}
       </div>
     </nav>
@@ -39,7 +40,7 @@ export function MockBanner() {
   return (
     <div className="ax-alert ax-alert-warning ax-mock-banner">
       <strong>임시 데이터</strong>
-      <span>화면 확인용 가짜 영수증이에요. 실제 등록 건이 아니에요.</span>
+      <span>화면 확인용 예시입니다.</span>
       <span style={{ flex: 1 }} />
       <button className="ax-btn ax-btn-secondary" onClick={() => { setMock(false); location.href = location.pathname; }}>실제 데이터로 보기</button>
     </div>
@@ -49,7 +50,7 @@ export function MockBanner() {
 /** API 실패 안내 + 다시 시도 / 임시 데이터로 보기 */
 export function LoadError({ message, onRetry }: { message: string; onRetry: () => void }) {
   return (
-    <div className="ax-alert ax-alert-danger">
+    <div className="ax-alert ax-alert-danger" role="alert">
       <span>{message || '불러오지 못했어요. 다시 시도해 주세요.'}</span>
       <span style={{ flex: 1 }} />
       {message.includes('관리자 코드') && <a className="ax-btn ax-btn-primary" href={`/w/login?next=${encodeURIComponent(location.pathname + location.search)}`}>관리자 로그인</a>}
@@ -59,43 +60,46 @@ export function LoadError({ message, onRetry }: { message: string; onRetry: () =
   );
 }
 
-export function ImageModal({ src, onClose }: { src: string; onClose: () => void }) {
+/** 브라우저가 모달 안에서 초점을 순환시키고 닫을 때 원래 위치로 돌려준다. */
+export function Modal({ label, children, onClose }: { label: string; children: ReactNode; onClose: () => void }) {
+  const ref = useRef<HTMLDialogElement>(null);
   useEffect(() => {
-    const h = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
-    window.addEventListener('keydown', h);
-    return () => window.removeEventListener('keydown', h);
-  }, [onClose]);
+    const dialog = ref.current!;
+    dialog.showModal();
+    return () => dialog.close();
+  }, []);
   return (
-    <div className="ax-backdrop" onClick={onClose}>
-      <div className="ax-modal" onClick={(e) => e.stopPropagation()}>
-        <div className="ax-modal-head">
-          <h2 className="ax-h2">영수증 원본</h2>
-          <button className="ax-btn ax-btn-secondary" onClick={onClose}>닫기</button>
-        </div>
-        {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src={src} alt="영수증 원본" />
+    <dialog ref={ref} className="ax-modal" aria-label={label}
+      onCancel={(e) => { e.preventDefault(); onClose(); }}
+      onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}>
+      <div className="ax-modal-content">{children}</div>
+    </dialog>
+  );
+}
+
+export function ImageModal({ src, onClose }: { src: string; onClose: () => void }) {
+  return (
+    <Modal label="영수증 원본" onClose={onClose}>
+      <div className="ax-modal-head">
+        <h2 className="ax-h2">영수증 원본</h2>
+        <button className="ax-btn ax-btn-secondary" onClick={onClose}>닫기</button>
       </div>
-    </div>
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img src={src} alt="영수증 원본" />
+    </Modal>
   );
 }
 
 /** 되돌릴 수 없는 동작(삭제 등) 확인 창. 위험 버튼은 #DC2626 */
 export function ConfirmModal({ title, detail, confirmText, busy, onConfirm, onClose }: { title: string; detail?: string; confirmText: string; busy?: boolean; onConfirm: () => void; onClose: () => void }) {
-  useEffect(() => {
-    const h = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
-    window.addEventListener('keydown', h);
-    return () => window.removeEventListener('keydown', h);
-  }, [onClose]);
   return (
-    <div className="ax-backdrop" onClick={onClose}>
-      <div className="ax-modal" role="alertdialog" aria-modal="true" aria-label={title} style={{ width: 480 }} onClick={(e) => e.stopPropagation()}>
-        <div className="ax-modal-head" style={detail ? undefined : { marginBottom: 0 }}>
-          <h2 className="ax-h2">{title}</h2>
-          <button className="ax-btn ax-btn-secondary" onClick={onClose} disabled={busy}>취소</button>
-          <button className="ax-btn ax-btn-danger" onClick={onConfirm} disabled={busy}>{confirmText}</button>
-        </div>
-        {detail && <div className="ax-num">{detail}</div>}
+    <Modal label={title} onClose={onClose}>
+      <div className="ax-modal-head">
+        <h2 className="ax-h2">{title}</h2>
+        <button className="ax-btn ax-btn-secondary" onClick={onClose} disabled={busy}>취소</button>
+        <button className="ax-btn ax-btn-danger" onClick={onConfirm} disabled={busy}>{confirmText}</button>
       </div>
-    </div>
+      {detail && <div className="ax-num">{detail}</div>}
+    </Modal>
   );
 }

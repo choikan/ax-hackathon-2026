@@ -51,7 +51,9 @@ export function People({
   }
   const finder = (
     <>
+      <label htmlFor="person-search">{person ? "동반 사원 검색" : "등록 사원 검색"}</label>
       <input
+        id="person-search"
         aria-label={person ? "동반 사원 검색" : "등록 사원 검색"}
         value={q}
         placeholder="이름 또는 부서 두 글자 이상"
@@ -112,7 +114,7 @@ export function People({
           <h2>
             동반 인원 <span>{guests.length}명</span>
           </h2>
-          <div className={s.pair}>
+          <div className={s.tabs} role="group" aria-label="동반 인원 구분">
             {(["internal", "external"] as const).map((m) => (
               <button
                 key={m}
@@ -131,28 +133,32 @@ export function People({
           {mode === "internal" ? (
             finder
           ) : (
-            <div className={s.row}>
-              <input
-                aria-label="외부 인원 이름"
-                value={outside}
-                maxLength={40}
-                placeholder="외부 인원 이름"
-                autoComplete="off"
-                onChange={(e) => {
-                  if (!sensitive(e.target.value)) setOutside(e.target.value);
-                }}
-              />
-              <button
-                type="button"
-                className={s.link}
-                disabled={!outside.trim() || sensitive(outside)}
-                onClick={() => {
-                  setGuests([...guests, { externalName: outside.trim() }]);
-                  setOutside("");
-                }}
-              >
-                추가
-              </button>
+            <div>
+              <label htmlFor="outside-name">외부 인원 이름</label>
+              <div className={s.row}>
+                <input
+                  id="outside-name"
+                  aria-label="외부 인원 이름"
+                  value={outside}
+                  maxLength={40}
+                  placeholder="외부 인원 이름"
+                  autoComplete="off"
+                  onChange={(e) => {
+                    if (!sensitive(e.target.value)) setOutside(e.target.value);
+                  }}
+                />
+                <button
+                  type="button"
+                  className={s.link}
+                  disabled={!outside.trim() || sensitive(outside)}
+                  onClick={() => {
+                    setGuests([...guests, { externalName: outside.trim() }]);
+                    setOutside("");
+                  }}
+                >
+                  추가
+                </button>
+              </div>
             </div>
           )}
           {guests.map((g, i) => (

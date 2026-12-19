@@ -2,6 +2,7 @@
 import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
 import { isMock } from '../_lib/data';
 import { won } from '../_lib/format';
+import { StatusBar, type Part } from '../_ui/StatusBar';
 import { ImageModal } from '../_ui/parts';
 import { engineHealth, imageUrl, runVerify, type EngineResult, type Item, type Verdict } from './engine';
 import { SAMPLE } from './sample';
@@ -9,6 +10,7 @@ import { SAMPLE } from './sample';
 // 재무팀: ERP 전표 엑셀 1개 + 영수증 원본 파일 여러 개 → 거래별 판정과 근거
 const TABS: Verdict[] = ['불일치', '확인 필요', '일치'];
 const TONE: Record<Verdict, string> = { 일치: 'ax-badge-success', 불일치: 'ax-badge-danger', '확인 필요': 'ax-badge-warning' };
+const CHART: Record<Verdict, Part<Verdict>['tone']> = { 일치: 'success', 불일치: 'danger', '확인 필요': 'warning' };
 const RECEIPT_EXT = /\.(pdf|pptx|xlsx)$/i;
 
 type Row = Item & { key: string; voucher: string | null };
@@ -70,11 +72,14 @@ function Detail({ row, onZoom }: { row: Row; onZoom: (src: string) => void }) {
   };
   const others = row.diffs.filter((d) => !COMPARED.includes(d.item));
   return (
-    <div className="ax-detail" id="detail">
+    <div className="ax-detail" id="detail" tabIndex={-1}>
       <section className="ax-panel">
+        <div className="ax-section-head"><h2 className="ax-h2">영수증 원본</h2></div>
         {src ? (
-          // eslint-disable-next-line @next/next/no-img-element
-          <img src={src} alt="영수증 원본" className="ax-thumb" onClick={() => onZoom(src)} />
+          <button className="ax-zoom" aria-label="영수증 원본 확대" onClick={() => onZoom(src)}>
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src={src} alt="영수증 원본" className="ax-thumb" />
+          </button>
         ) : (
           <div className="ax-thumb ax-thumb-empty" style={{ aspectRatio: '4 / 3', padding: 16, textAlign: 'center' }}>
             {r ? '표시할 원본 사진이 없습니다. 아래 위치에서 확인해 주세요.' : '연결된 영수증이 없습니다'}
@@ -96,15 +101,16 @@ function Detail({ row, onZoom }: { row: Row; onZoom: (src: string) => void }) {
             <span className={`ax-badge ${TONE[row.status]}`}>{row.status}</span>
           </div>
           <div className="ax-table-wrap" style={{ maxHeight: 'none' }}>
-            <table className="ax-table is-small">
+            <table className="ax-table ax-compare is-small">
               <thead><tr><th>항목</th><th className="r">ERP 전표</th><th className="r">영수증</th><th>판정</th></tr></thead>
               <tbody>
                 {COMPARED.map((name) => {
                   const s = fieldState(row, name);
+                  const align = name === '거래처' ? '' : name === '결제일' ? 'ax-num' : 'r';
                   return (
                     <Fragment key={name}>
                       <tr className={s.tone}>
-                        <td>{name}</td><td className="r">{values[name][0]}</td><td className="r">{values[name][1]}</td>
+                        <td>{name}</td><td data-label="ERP 전표" className={align}>{values[name][0]}</td><td data-label="영수증" className={align}>{values[name][1]}</td>
                         <td><span className={`ax-badge ${s.cls}`}>{s.text}</span></td>
                       </tr>
                       {s.reason && <tr className={s.tone ? 'ax-cause is-warning' : ''}><td colSpan={4} className="wrap ax-muted">{s.reason}</td></tr>}
@@ -137,6 +143,20 @@ function Detail({ row, onZoom }: { row: Row; onZoom: (src: string) => void }) {
         )}
       </div>
     </div>
+  );
+}
+
+function FileField({ label, hint, files, children }: { label: string; hint: string; files: File[]; children: React.ReactNode }) {
+  return (
+    <label>
+      <span className="ax-label">{label}<span className="ax-hint">{hint}</span></span>
+      <span className="ax-input ax-file">
+        {children}
+        <span className="ax-btn ax-btn-secondary">파일 선택</span>
+        <span className="ax-filename" title={files.map((f) => f.name).join('\n')}>{files[0]?.name ?? '선택한 파일 없음'}</span>
+        {files.length > 1 && <span>외 {files.length - 1}개</span>}
+      </span>
+    </label>
   );
 }
 
@@ -218,40 +238,42 @@ export default function VerifyPage() {
 
   function pick(key: string) {
     setPicked(key);
-    requestAnimationFrame(() => document.getElementById('detail')?.scrollIntoView({ behavior: 'smooth', block: 'start' }));
+    requestAnimationFrame(() => {
+      const detail = document.getElementById('detail');
+      detail?.focus({ preventScroll: true });
+      detail?.scrollIntoView({ block: 'start' });
+    });
   }
 
   return (
     <div className="ax-stack">
-      <h1 className="ax-h1">전표 검증</h1>
-
+      <header className="ax-page-head">
+          <h1 className="ax-h1">전표 검증</h1>
+          <span className={`ax-badge ${online ? 'ax-badge-success' : online === false ? 'ax-badge-danger' : 'ax-badge-neutral'}`}>
+            {online ? '검증 서버 연결됨' : online === false ? '검증 서버 미연결' : '검증 서버 확인 중'}
+          </span>
+      </header>
       <section className="ax-panel">
         <div className="ax-section-head">
-          <h2 className="ax-h2">파일 올리기</h2>
-          <span className={`ax-badge ${online ? 'ax-badge-success' : online === false ? 'ax-badge-danger' : 'ax-badge-neutral'}`}>
-            {online ? '검증 서버 연결됨' : online === false ? '검증 서버 꺼짐' : '검증 서버 확인 중'}
-          </span>
-          <span className="ax-grow" />
+          <h2 className="ax-h2 ax-grow">전표와 영수증</h2>
           {busy && <button className="ax-btn ax-btn-secondary" onClick={() => abort.current?.abort()}>취소</button>}
           <button className="ax-btn ax-btn-primary" onClick={start} disabled={busy || !erp || !receipts.length}>{busy ? `검증 중 ${seconds}초` : '검증 시작'}</button>
         </div>
         {online === false && (
           <div className="ax-alert ax-alert-info" style={{ marginBottom: 16 }}>
-            <span>검증 서버(재무팀 PC)가 꺼져 있어요</span>
+            <span>재무팀 PC의 검증 서버를 확인해 주세요.</span>
             <span style={{ flex: 1 }} />
             <button className="ax-btn ax-btn-secondary" onClick={check}>다시 연결</button>
             <button className="ax-btn ax-btn-secondary" onClick={() => show(SAMPLE, true)}>예시 결과 보기</button>
           </div>
         )}
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: 16 }}>
-          <label>
-            <div className="ax-label">ERP 전표 엑셀 (1개)</div>
-            <input className="ax-input" style={{ width: '100%', paddingTop: 7 }} type="file" accept=".xlsx" disabled={busy} onChange={(e) => setErp(e.target.files?.[0] ?? null)} />
-          </label>
-          <label>
-            <div className="ax-label">영수증 원본 (파일명에 [전표번호], 여러 개)</div>
-            <input className="ax-input" style={{ width: '100%', paddingTop: 7 }} type="file" accept=".pdf,.pptx,.xlsx" multiple disabled={busy} onChange={(e) => chooseReceipts(e.target.files)} />
-          </label>
+        <div className="ax-files">
+          <FileField label="ERP 전표" hint="XLSX 1개" files={erp ? [erp] : []}>
+            <input type="file" accept=".xlsx" aria-label="ERP 전표" disabled={busy} onChange={(e) => setErp(e.target.files?.[0] ?? null)} />
+          </FileField>
+          <FileField label="영수증 원본" hint="PDF · PPTX · XLSX 복수 선택 / 파일명에 [전표번호]" files={receipts}>
+            <input type="file" accept=".pdf,.pptx,.xlsx" aria-label="영수증 원본" multiple disabled={busy} onChange={(e) => chooseReceipts(e.target.files)} />
+          </FileField>
         </div>
         {pairing && !busy && (
           <div className={`ax-alert ${pairing.error || pairing.missing.length || pairing.orphan.length ? 'ax-alert-warning' : 'ax-alert-info'}`} style={{ marginTop: 12, flexDirection: 'column', alignItems: 'flex-start', gap: 4 }}>
@@ -274,38 +296,28 @@ export default function VerifyPage() {
       {result && (
         <>
           {sample && <div className="ax-alert ax-alert-warning"><strong>예시 결과</strong><span>화면 설명용으로 지어낸 데이터입니다. 실제 검증 결과가 아닙니다.</span></div>}
-          <div className="ax-metrics">
-            <div className="ax-panel"><div className="ax-metric"><div className="ax-metric-label">전체</div><div className="ax-metric-value">{rows.length}</div></div></div>
-            <div className="ax-panel"><div className="ax-metric"><div className="ax-metric-label">일치</div><div className="ax-metric-value is-success">{result.summary['일치']}</div></div></div>
-            <div className="ax-panel"><div className="ax-metric"><div className="ax-metric-label">확인 필요</div><div className="ax-metric-value is-warning">{result.summary['확인 필요']}</div></div></div>
-            <div className="ax-panel"><div className="ax-metric"><div className="ax-metric-label">불일치</div><div className="ax-metric-value is-danger">{result.summary['불일치']}</div></div></div>
-          </div>
           {warnings.map((w) => <div key={w} className="ax-alert ax-alert-warning">{w}</div>)}
           {noFile.length > 0 && <div className="ax-alert ax-alert-info">영수증 파일을 올리지 않아 검증하지 않은 전표 {noFile.length}개: {noFile.join(', ')}</div>}
 
           <section className="ax-panel">
-            <div className="ax-section-head">
-              <div className="ax-tabs" role="tablist">
-                {TABS.map((t) => (
-                  <button key={t} role="tab" aria-selected={tab === t} className={`ax-tab${tab === t ? ' is-active' : ''}`} onClick={() => { setTab(t); setPicked(null); }}>
-                    {t} {result.summary[t]}
-                  </button>
-                ))}
-              </div>
-            </div>
+            <StatusBar<Verdict>
+              title="전체 거래" total={rows.length} active={tab}
+              onPick={(t) => { setTab(t); setPicked(null); }}
+              parts={TABS.map((key) => ({ key, label: key, count: result.summary[key], tone: CHART[key] }))}
+            />
             <div className="ax-table-wrap">
-              <table className="ax-table">
+              <table className="ax-table ax-entries" aria-label="전표 검증 결과">
                 <thead><tr><th>판정</th><th>전표행번호</th><th>결제일</th><th>거래처</th><th className="r">전표 금액</th><th className="r">영수증 금액</th><th>사유</th></tr></thead>
                 <tbody>
                   {shown.map((r) => (
-                    <tr key={r.key} tabIndex={0} className={`is-link${picked === r.key ? ' is-selected' : ''}`} onClick={() => pick(r.key)} onKeyDown={(e) => e.key === 'Enter' && pick(r.key)}>
-                      <td><span className={`ax-badge ${TONE[r.status]}`}>{r.status}</span></td>
-                      <td className="ax-num">{rowNo(r) ?? `${r.voucher ?? '번호 없음'} (전표 없음)`}</td>
-                      <td className="ax-num">{r.tx_data?.date ?? r.receipt_data?.pay_date ?? '-'}</td>
-                      <td>{r.tx_data?.vendor ?? r.receipt_data?.vendor ?? '-'}</td>
-                      <td className="r">{won(r.tx_data?.total)}</td>
-                      <td className="r">{won(r.receipt_data?.total)}</td>
-                      <td className="wrap" style={{ minWidth: 260 }}>{reasonOf(r)}</td>
+                    <tr key={r.key} tabIndex={0} className={`is-link${picked === r.key ? ' is-selected' : ''}`} onClick={() => pick(r.key)} aria-selected={picked === r.key} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); pick(r.key); } }}>
+                      <td className="ax-state"><span className={`ax-badge ${TONE[r.status]}`}>{r.status}</span></td>
+                      <td data-label="전표행번호" className="ax-num ax-strong">{rowNo(r) ?? `${r.voucher ?? '번호 없음'} (전표 없음)`}</td>
+                      <td data-label="결제일" className="ax-num">{r.tx_data?.date ?? r.receipt_data?.pay_date ?? '-'}</td>
+                      <td className="ax-vendor">{r.tx_data?.vendor ?? r.receipt_data?.vendor ?? '-'}</td>
+                      <td data-label="전표 금액" className="r">{won(r.tx_data?.total)}</td>
+                      <td data-label="영수증 금액" className="r">{won(r.receipt_data?.total)}</td>
+                      <td data-label="사유" className="wrap ax-reason">{reasonOf(r)}</td>
                     </tr>
                   ))}
                 </tbody>
