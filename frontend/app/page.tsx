@@ -1,9 +1,20 @@
-// 임시 첫 화면 — D(웹)가 사원/관리자 선택 화면으로 교체한다.
+import Link from 'next/link';
+import './w/_ui/ax.css';
+
+// 첫 화면: 역할만 고른다 (로그인 없음, 데모). 사원은 모바일 등록(/m/new, B 담당)과 웹 내역 중 내역으로 보낸다.
 export default function Home() {
   return (
-    <main style={{ padding: 32, fontFamily: 'Pretendard, "Noto Sans KR", sans-serif' }}>
-      <h1>영수증 관리 AI</h1>
-      <p>인프라 준비 완료. 서버 상태: <a href="/api/health">/api/health</a></p>
-    </main>
+    <div className="ax-page">
+      <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css" />
+      <main className="ax-home">
+        <div className="ax-panel ax-home-card">
+          <h1 className="ax-h1">영수증 관리</h1>
+          <div className="ax-home-actions">
+            <Link href="/w/employee" className="ax-btn ax-btn-secondary">일반 사원</Link>
+            <Link href="/w/admin" className="ax-btn ax-btn-primary">관리자</Link>
+          </div>
+        </div>
+      </main>
+    </div>
   );
 }
