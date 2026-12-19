@@ -14,7 +14,7 @@ app = FastAPI(title="영수증 검증 API")
 # 브라우저에서 이 엔진을 부를 수 있는 주소. 다른 사이트에서는 못 부른다. 더 필요하면 VERIFY_ALLOWED_ORIGINS(쉼표 구분)
 ORIGINS = ["https://ax-hackathon-2026.vercel.app", "http://localhost:3000", "http://127.0.0.1:3000"] + \
     [o.strip() for o in (os.getenv("VERIFY_ALLOWED_ORIGINS") or "").split(",") if o.strip()]
-app.add_middleware(CORSMiddleware, allow_origins=ORIGINS, allow_methods=["GET", "POST"], allow_headers=["*"])
+app.add_middleware(CORSMiddleware, allow_origins=ORIGINS, allow_methods=["GET", "POST"], allow_headers=["*"], allow_private_network=True)
 MAX_RECEIPTS = 60
 UPLOAD = os.path.join(ROOT, "data", "private", "uploads"); os.makedirs(UPLOAD, exist_ok=True)
 OK_EXT = {".pdf", ".pptx", ".xlsx"}
