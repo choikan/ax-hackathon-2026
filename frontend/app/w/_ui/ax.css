@@ -77,6 +77,10 @@
 .ax-tab.is-active { background: var(--brand); color: #fff; }
 
 /* 요약 숫자 */
+/* 두 칸 나란히(부서별·개인별): 1024px 미만은 한 칸 */
+.ax-split { display: grid; grid-template-columns: minmax(0, 1fr); gap: 24px; }
+@media (min-width: 1024px) { .ax-split { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.ax-split > .ax-panel { min-width: 0; }
 .ax-metrics { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; }
 @media (max-width: 800px) { .ax-metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 .ax-metric-label { font-size: 16px; line-height: 24px; font-weight: 500; color: var(--text-muted); }

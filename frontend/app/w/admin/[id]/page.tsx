@@ -200,10 +200,10 @@ function Detail() {
           {f.isForeign && f.items?.length ? (
             <section className="ax-panel">
               <div className="ax-section-head"><h2 className="ax-h2 ax-grow">품목 번역</h2><span className="ax-badge ax-badge-neutral">해외 · 부가세 0</span></div>
-              <table className="ax-table is-small">
+              <div className="ax-table-wrap"><table className="ax-table is-small">
                 <thead><tr><th>원문</th><th>한국어</th><th className="r">금액 ({f.currency ?? ''})</th></tr></thead>
                 <tbody>{f.items.map((it, i) => <tr key={i}><td>{it.name}</td><td>{it.nameKo ?? '-'}</td><td className="r">{it.amount.toLocaleString()}</td></tr>)}</tbody>
-              </table>
+              </table></div>
             </section>
           ) : null}
         </div>
