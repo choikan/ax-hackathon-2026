@@ -4,6 +4,7 @@ import { BUCKET, supabaseAdmin } from '@/lib/supabase';
 import { fail, serverError } from '@/lib/http';
 import { companionRows, RECEIPT_SELECT, toApiRow, toDbRow } from '@/lib/receipts';
 import type { ReceiptCreate } from '@/lib/types';
+import { denyUnlessAdmin } from '@/lib/guard';
 
 export const runtime = 'nodejs';
 type Ctx = { params: Promise<{ id: string }> };
@@ -14,8 +15,10 @@ async function load(id: string) {
 }
 
 /** GET /api/receipts/:id */
-export async function GET(_: Request, { params }: Ctx) {
+export async function GET(req: Request, { params }: Ctx) {
   try {
+    const denied = denyUnlessAdmin(req);
+    if (denied) return denied;
     const { id } = await params;
     if (!UUID.test(id)) return fail('잘못된 영수증 번호예요.', 404);
     const { data, error } = await load(id);
@@ -30,6 +33,8 @@ export async function GET(_: Request, { params }: Ctx) {
 /** PATCH /api/receipts/:id  body: 바꿀 항목만 (companions를 보내면 통째로 교체) */
 export async function PATCH(req: Request, { params }: Ctx) {
   try {
+    const denied = denyUnlessAdmin(req);
+    if (denied) return denied;
     const { id } = await params;
     if (!UUID.test(id)) return fail('잘못된 영수증 번호예요.', 404);
     const body = (await req.json().catch(() => null)) as (Partial<ReceiptCreate> & { actor?: string }) | null;
@@ -39,6 +44,7 @@ export async function PATCH(req: Request, { params }: Ctx) {
     const db = supabaseAdmin();
     const { data: before } = await load(id);
     if (!before) return fail('영수증을 찾을 수 없어요.', 404);
+    if (before.verify_status === 'confirmed') return fail('검증 확인된 영수증은 수정할 수 없어요. 재무팀에 문의해 주세요.', 409);
 
     const patch = toDbRow({ ...body, imagePath: undefined, imageHash: undefined }, before);
     if (Object.keys(patch).length) {
@@ -58,7 +64,7 @@ export async function PATCH(req: Request, { params }: Ctx) {
       }
     }
     const { data: after } = await load(id);
-    await db.from('audit_logs').insert({ receipt_id: id, actor: body.actor ?? before.employee_id, action: 'update', before, after });
+    await db.from('audit_logs').insert({ receipt_id: id, actor: 'admin', action: 'update', before, after });
     return NextResponse.json(await toApiRow(after));
   } catch (e) {
     return serverError(e);
@@ -66,17 +72,20 @@ export async function PATCH(req: Request, { params }: Ctx) {
 }
 
 /** DELETE /api/receipts/:id  (사진도 함께 삭제) */
-export async function DELETE(_: Request, { params }: Ctx) {
+export async function DELETE(req: Request, { params }: Ctx) {
   try {
+    const denied = denyUnlessAdmin(req);
+    if (denied) return denied;
     const { id } = await params;
     if (!UUID.test(id)) return fail('잘못된 영수증 번호예요.', 404);
     const db = supabaseAdmin();
     const { data: before } = await load(id);
     if (!before) return fail('영수증을 찾을 수 없어요.', 404);
+    if (before.verify_status === 'confirmed') return fail('검증 확인된 영수증은 삭제할 수 없어요. 재무팀에 문의해 주세요.', 409);
     const { error } = await db.from('receipts').delete().eq('id', id);
     if (error) throw error;
     if (!before.image_path.startsWith('manual/')) await db.storage.from(BUCKET).remove([before.image_path]);
-    await db.from('audit_logs').insert({ receipt_id: null, actor: before.employee_id, action: 'delete', before });
+    await db.from('audit_logs').insert({ receipt_id: null, actor: 'admin', action: 'delete', before });
     return NextResponse.json({ ok: true });
   } catch (e) {
     return serverError(e);

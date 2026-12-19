@@ -59,6 +59,12 @@ export async function fetchVerify(r: ReceiptRow): Promise<VerifyResult | null> {
   }
 }
 
+/** 관리자 · AI 분석: 등록된 사진을 서버 AI로 읽어 저장 (POST /api/receipts/:id/analyze). 사원 입력값은 바꾸지 않는다 */
+export async function analyzeReceipt(id: string): Promise<{ ok: boolean; message?: string; reason?: string }> {
+  if (isMock()) return { ok: false, message: '예시 데이터에서는 AI를 부르지 않아요.' };
+  return getJson<{ ok: boolean; message?: string; reason?: string }>(`/api/receipts/${id}/analyze`, { method: 'POST' });
+}
+
 export async function confirmReceipts(ids: string[], actor = 'admin'): Promise<void> {
   if (isMock()) return mockConfirm(ids);
   await getJson('/api/confirm', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ ids, actor }) });

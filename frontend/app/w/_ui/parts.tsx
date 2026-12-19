@@ -52,6 +52,7 @@ export function LoadError({ message, onRetry }: { message: string; onRetry: () =
     <div className="ax-alert ax-alert-danger">
       <span>{message || '불러오지 못했어요. 다시 시도해 주세요.'}</span>
       <span style={{ flex: 1 }} />
+      {message.includes('관리자 코드') && <a className="ax-btn ax-btn-primary" href={`/w/login?next=${encodeURIComponent(location.pathname + location.search)}`}>관리자 로그인</a>}
       <button className="ax-btn ax-btn-secondary" onClick={onRetry}>다시 시도</button>
       <button className="ax-btn ax-btn-secondary" onClick={() => { setMock(true); location.reload(); }}>임시 데이터로 보기</button>
     </div>

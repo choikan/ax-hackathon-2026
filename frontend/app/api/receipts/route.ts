@@ -5,6 +5,7 @@ import { supabaseAdmin } from '@/lib/supabase';
 import { fail, serverError } from '@/lib/http';
 import { companionRows, RECEIPT_SELECT, toApiRow, toDbRow } from '@/lib/receipts';
 import type { ReceiptCreate } from '@/lib/types';
+import { denyUnlessAdmin, rateLimit } from '@/lib/guard';
 
 export const runtime = 'nodejs';
 
@@ -15,8 +16,13 @@ export const runtime = 'nodejs';
 export async function GET(req: Request) {
   try {
     const sp = new URL(req.url).searchParams;
-    let q = supabaseAdmin().from('receipts').select(RECEIPT_SELECT).order('created_at', { ascending: false }).limit(500);
     const emp = sp.get('employeeId');
+    if (!emp) {
+      const denied = denyUnlessAdmin(req);
+      if (denied) return denied;
+    }
+    let q = supabaseAdmin().from('receipts').select(RECEIPT_SELECT).order('created_at', { ascending: false }).limit(500);
+    // 전체 목록은 관리자만. 사원은 자기 사번으로만 조회한다
     if (emp) q = q.eq('employee_id', emp);
     const status = sp.get('status');
     if (status) q = q.eq('verify_status', status);
@@ -37,6 +43,8 @@ export async function GET(req: Request) {
 /** POST /api/receipts  body: ReceiptCreate → 생성된 ReceiptRow */
 export async function POST(req: Request) {
   try {
+    const limited = rateLimit(req, 'receipt-create', 30);
+    if (limited) return limited;
     const body = (await req.json().catch(() => null)) as ReceiptCreate | null;
     if (!body) return fail('요청 형식이 올바르지 않아요.');
     const problem = paymentError(body);

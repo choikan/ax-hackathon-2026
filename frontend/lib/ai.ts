@@ -51,6 +51,9 @@ export function parseJsonLoose(text: string): unknown {
 /** 이미지 1장 + 지시문 → JSON 객체. 실패하면 AiError (화면에서는 "직접 입력해 주세요") */
 export async function visionJson<T = unknown>(input: VisionJsonInput): Promise<T> {
   const c = cfg();
+  // 사내 검증 환경(REAL_DATA=1)에서는 운영진이 승인한 사내 LLM으로만 보낸다. 외부 AI는 서버에서 막는다.
+  if (process.env.REAL_DATA === '1' && !c.isLocal && process.env.AI_EXTERNAL_APPROVED !== '1')
+    throw new AiError('실제 데이터는 승인된 사내 LLM으로만 보낼 수 있어요. AI_BASE_URL을 사내 LLM으로 바꿔 주세요.');
   const signal = AbortSignal.timeout(input.timeoutMs ?? (c.isLocal ? 120_000 : 45_000));
   let text: string;
 

@@ -66,6 +66,7 @@ export type ReceiptRow = {
   projectId: string | null;
   regionCity: string | null;
   aiStatus: 'pending' | 'done' | 'failed';
+  aiSource?: 'mobile' | 'web' | null; // AI 판독값 출처: 휴대폰 자동 입력 / 서버 AI
   verifyStatus: 'unverified' | 'match' | 'mismatch' | 'warn' | 'confirmed';
   companions: Companion[];
   companionCount: number; // 본인 제외 동반 인원 수
