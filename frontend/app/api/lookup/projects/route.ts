@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { proxyList } from '@/lib/lookup';
+import { erpEnabled, erpProjects } from '@/lib/erp';
 import type { ProjectLookup } from '@/lib/types';
 
 export const runtime = 'nodejs';
@@ -14,6 +15,14 @@ const MOCK: ProjectLookup[] = [
 /** GET /api/lookup/projects?q=검색어 → { items: ProjectLookup[], mock } */
 export async function GET(req: Request) {
   const q = (new URL(req.url).searchParams.get('q') ?? '').trim();
+  // 해커톤 ERP API가 설정돼 있으면 그것을 쓰고, 실패하면 아래 임시 목록으로 (mock: true 표시)
+  if (erpEnabled()) {
+    try {
+      return NextResponse.json({ items: await erpProjects(q), mock: false, source: 'erp' });
+    } catch (e) {
+      console.error('erp lookup failed', e);
+    }
+  }
   const out = await proxyList<ProjectLookup>({
     url: process.env.PROJECT_API_URL,
     q,
