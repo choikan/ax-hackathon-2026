@@ -68,6 +68,7 @@ export type RecordInput = Upload &
     subAccountCode?: string;
     projectId: string;
     companions: Guest[];
+    regionCity?: string; // AI가 영수증 주소에서 뽑은 시 단위 지역
     aiRaw?: unknown; // AI 원래 값 + 사원 확인 기록 (관리자 비교 화면의 'AI 판독' 칸)
   };
 
@@ -114,6 +115,7 @@ export async function upload(file: Blob): Promise<Upload> {
 type Analysis = {
   fields: Partial<Record<Key, string | number | null>>;
   confidence?: Partial<Record<Key, number>>;
+  regionCity?: string | null;
 };
 export async function recognize(image: Upload) {
   let result: Analysis;
@@ -144,7 +146,8 @@ export async function recognize(image: Upload) {
     if ((result.confidence?.[key] ?? 0) < 0.6) uncertain.push(key);
   }
   if (!Object.values(draft).some(Boolean)) throw new Error("empty");
-  return { draft, uncertain };
+  const regionCity = typeof result.regionCity === "string" && result.regionCity.length <= 20 ? result.regionCity : undefined;
+  return { draft, uncertain, regionCity };
 }
 export async function save(input: RecordInput) {
   if (

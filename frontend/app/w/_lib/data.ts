@@ -82,11 +82,9 @@ export async function fetchNames(): Promise<Names> {
   return { account, project };
 }
 
-/** 엑셀 내보내기: 실제는 GET /api/export, 임시 데이터는 행을 보내서 파일만 만든다 */
-export async function downloadExcel(params: { employeeId?: string; month?: string }, rows: ReceiptRow[], names: Names) {
-  const res = isMock()
-    ? await fetch('/api/export', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ rows, names }) })
-    : await fetch(`/api/export?${new URLSearchParams(Object.entries(params).filter(([, v]) => v) as [string, string][])}`);
+/** 엑셀 내보내기: 화면에 보이는 행(월·부서·사원 필터 그대로)을 재무팀 입력목록 양식으로 만든다 */
+export async function downloadExcel(params: { label?: string }, rows: ReceiptRow[], names: Names) {
+  const res = await fetch('/api/export', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ rows, names, label: params.label }) });
   if (!res.ok) {
     const b = await res.json().catch(() => null);
     throw new Error(b?.error || '엑셀 파일을 만들지 못했어요. 다시 시도해 주세요.');
@@ -99,4 +97,35 @@ export async function downloadExcel(params: { employeeId?: string; month?: strin
   a.download = m ? decodeURIComponent(m[1]) : '영수증내역.xlsx';
   a.click();
   URL.revokeObjectURL(a.href);
+}
+
+/** 부서번호 → 부서명 (ERP 조직도). 실패하면 빈 표 */
+export async function fetchDepts(): Promise<Record<string, string>> {
+  if (isMock()) return { '71': '재무회계팀', '12': 'SW개발1팀' };
+  try {
+    return (await getJson<{ depts: Record<string, string> }>('/api/lookup/depts')).depts ?? {};
+  } catch {
+    return {};
+  }
+}
+
+/** 사원 ID '부서번호:이름' → 이름·부서 (ERP 조직도에는 사번이 없어 이 형식을 쓴다) */
+export function personOf(employeeId: string, depts: Record<string, string>) {
+  const m = /^(\d+):(.+)$/.exec(employeeId ?? '');
+  if (m) return { name: m[2], dept: depts[m[1]] ?? `부서 ${m[1]}` };
+  return { name: employeeId === 'demo-employee' ? '데모 사원' : employeeId, dept: '-' };
+}
+
+export type ReceiptPatch = Partial<Pick<NonNullable<ReceiptRow['fields']>, 'vendor' | 'paidAt' | 'approvalNo' | 'total' | 'taxableSupply' | 'taxFree' | 'vat'>>;
+
+/** 내역 수정: PATCH /api/receipts/:id (값이 바뀌면 검증 상태가 '검증 전'으로 돌아간다) */
+export async function updateReceipt(id: string, patch: ReceiptPatch): Promise<ReceiptRow | null> {
+  if (isMock()) return null;
+  return getJson<ReceiptRow>(`/api/receipts/${id}`, { method: 'PATCH', headers: { 'content-type': 'application/json' }, body: JSON.stringify(patch) });
+}
+
+/** 내역 삭제: DELETE /api/receipts/:id (사진도 함께 지운다) */
+export async function deleteReceipt(id: string): Promise<void> {
+  if (isMock()) return;
+  await getJson(`/api/receipts/${id}`, { method: 'DELETE' });
 }
