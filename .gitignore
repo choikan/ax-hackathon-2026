@@ -1,0 +1,28 @@
+# 비밀값
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+
+# 기업 실데이터
+data/private/
+
+# Node
+node_modules/
+.next/
+dist/
+build/
+.vercel/
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+venv/
+
+# 기타
+*.log
+.DS_Store
+.idea/
+.vscode/
