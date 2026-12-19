@@ -65,9 +65,37 @@ export async function analyzeReceipt(id: string): Promise<{ ok: boolean; message
   return getJson<{ ok: boolean; message?: string }>(`/api/receipts/${id}/analyze`, { method: 'POST' });
 }
 
-export async function confirmReceipts(ids: string[]): Promise<void> {
+export async function confirmReceipts(ids: string[], actor = 'admin'): Promise<void> {
   if (isMock()) return mockConfirm(ids);
-  await getJson('/api/confirm', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ ids, actor: 'admin' }) });
+  await getJson('/api/confirm', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ ids, actor }) });
+}
+
+// ---- 이 브라우저 탭에서의 검토 기록 (sessionStorage). 서버에는 검증 확인 기록(audit_logs)만 남는다 ----
+const SAMPLED_KEY = 'ax-sampled';
+const TIMES_KEY = 'ax-times';
+function readList<T>(key: string): T[] {
+  try {
+    const v = JSON.parse(sessionStorage.getItem(key) || '[]');
+    return Array.isArray(v) ? v : [];
+  } catch {
+    return [];
+  }
+}
+
+/** 정상 판정 건을 사람이 직접 열어 본 기록 (일괄 확인 전 표본 확인) */
+export function markSampled(id: string) {
+  const list = readList<string>(SAMPLED_KEY);
+  if (!list.includes(id)) sessionStorage.setItem(SAMPLED_KEY, JSON.stringify([...list, id]));
+}
+export const sampledIds = () => readList<string>(SAMPLED_KEY);
+
+/** 상세 화면을 연 뒤 검증 확인까지 걸린 초 (건당 처리 시간 표시용) */
+export function recordSeconds(sec: number) {
+  if (sec > 0 && sec < 3600) sessionStorage.setItem(TIMES_KEY, JSON.stringify([...readList<number>(TIMES_KEY), Math.round(sec)]));
+}
+export function timeStats(): { count: number; avg: number } {
+  const t = readList<number>(TIMES_KEY);
+  return { count: t.length, avg: t.length ? Math.round(t.reduce((a, b) => a + b, 0) / t.length) : 0 };
 }
 
 export type Names = { account: Record<string, string>; project: Record<string, string> };

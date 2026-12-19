@@ -32,14 +32,23 @@ export const STATUS: Record<ReceiptRow['verifyStatus'], { text: string; cls: str
   confirmed: { text: '검증 완료', cls: 'ax-badge-info' },
 };
 
+/** 사원 화면용 상태 문구: 내부 판정어(불일치 등) 대신 사원이 할 일을 알려 준다 */
+export const EMP_STATUS: Record<ReceiptRow['verifyStatus'], { text: string; cls: string }> = {
+  unverified: { text: '재무팀 확인 전', cls: 'ax-badge-neutral' },
+  match: { text: '확인 대기', cls: 'ax-badge-neutral' },
+  warn: { text: '재무팀 확인 중', cls: 'ax-badge-warning' },
+  mismatch: { text: '수정 필요', cls: 'ax-badge-danger' },
+  confirmed: { text: '확인 완료', cls: 'ax-badge-success' },
+};
+
 /** 영수증 자체 규칙 검산 (스펙 4절). C의 lib/rules.ts가 나오면 그 결과를 우선한다. 실패는 '확인 필요'로 본다 */
 export type RuleLine = { label: string; ok: boolean | null; detail: string };
 export function ruleChecks(f: Partial<ReceiptFields>): RuleLine[] {
   const has = (n?: number) => typeof n === 'number' && !Number.isNaN(n);
   const out: RuleLine[] = [];
-  if (has(f.total) && has(f.taxableSupply)) {
-    const sum = (f.taxableSupply ?? 0) + (f.vat ?? 0) + (f.taxFree ?? 0);
-    out.push({ label: '합계', ok: sum === f.total, detail: sum === f.total ? '공급가액 + 부가세 + 면세 = 총액' : `공급가액 + 부가세 + 면세 = ${won(sum)}원, 총액 ${won(f.total)}원과 ${won(Math.abs((f.total ?? 0) - sum))}원 차이` });
+  if (has(f.total) && has(f.taxableSupply) && has(f.vat) && has(f.taxFree)) {
+    const sum = (f.taxableSupply ?? 0) + (f.vat ?? 0) + (f.taxFree ?? 0) + (f.deposit ?? 0);
+    out.push({ label: '합계', ok: sum === f.total, detail: sum === f.total ? '공급가액 + 부가세 + 면세·보증금 = 총액' : `공급가액 + 부가세 + 면세·보증금 = ${won(sum)}원, 총액 ${won(f.total)}원과 ${won(Math.abs((f.total ?? 0) - sum))}원 차이` });
   } else out.push({ label: '합계', ok: null, detail: '금액이 비어 있어 계산하지 못했어요' });
   if (f.isForeign) out.push({ label: '부가세 10%', ok: true, detail: '해외 영수증: 부가세 0, 전액 비용처리' });
   else if (has(f.taxableSupply)) {

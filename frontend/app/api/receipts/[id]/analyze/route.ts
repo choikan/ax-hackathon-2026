@@ -28,11 +28,13 @@ export async function POST(_req: Request, { params }: { params: Promise<{ id: st
     const res = await analyzeStored(r.image_path);
     if (!res.ok) return NextResponse.json({ ok: false, message: res.message ?? '영수증을 읽지 못했어요.', reason: res.reason });
 
-    const old = r.ai_raw as { source?: string; mobile?: unknown } | null;
-    const mobile = old?.source === 'mobile' ? old : old?.mobile ?? null;
+    const old = r.ai_raw as { source?: string; mobile?: unknown; mobilePayment?: unknown } | null;
+    // 휴대폰 판독·확인 기록은 mobile에, 사원이 확인한 포인트 결제내역(mobilePayment)은 그대로 둔다
+    const { mobilePayment, ...rest } = old ?? {};
+    const mobile = rest.source === 'mobile' ? rest : rest.mobile ?? null;
     const f = res.fields;
     const patch: Record<string, unknown> = {
-      ai_raw: { source: 'web', at: new Date().toISOString(), model: aiInfo(), fields: f, confidence: res.confidence, checks: res.checks, mobile },
+      ai_raw: { source: 'web', at: new Date().toISOString(), model: aiInfo(), fields: f, confidence: res.confidence, checks: res.checks, mobile, ...(mobilePayment ? { mobilePayment } : {}) },
       ai_status: 'done',
     };
     if (!r.region_city && res.regionCity) patch.region_city = res.regionCity;

@@ -3,11 +3,12 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import type { ReceiptRow } from '@/lib/types';
-import { STATUS } from '../_lib/format';
+import { EMP_STATUS, STATUS } from '../_lib/format';
 import { isMock, setMock } from '../_lib/data';
 
-export function Badge({ status }: { status: ReceiptRow['verifyStatus'] }) {
-  const s = STATUS[status] ?? STATUS.unverified;
+export function Badge({ status, forEmployee }: { status: ReceiptRow['verifyStatus']; forEmployee?: boolean }) {
+  const map = forEmployee ? EMP_STATUS : STATUS;
+  const s = map[status] ?? map.unverified;
   return <span className={`ax-badge ${s.cls}`}>{s.text}</span>;
 }
 

@@ -1,3 +1,4 @@
+import { modeNames, paymentOf } from '@/lib/domestic';
 import * as XLSX from 'xlsx';
 import { supabaseAdmin } from '@/lib/supabase';
 import { fail, serverError } from '@/lib/http';
@@ -90,6 +91,28 @@ function book(rows: ReceiptRow[], names: Names, depts: Depts, label: string) {
   ws['!cols'] = COLS.map((c) => ({ wch: Math.max(8, c.length * 2) }));
   XLSX.utils.book_append_sheet(wb, ws, '입력목록');
   XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(summary(rows, depts)), '월말 합계');
+  // 재무팀의 ERP 입력목록 26열과 월말 합계는 그대로 유지한다.
+  const detail = rows.map((r, index) => {
+    const p = paymentOf(r.fields);
+    return {
+      '입력목록 행': index + 2,
+      결제일: r.fields.paidAt ?? '',
+      거래처: r.fields.vendor ?? '',
+      지역: r.regionCity ?? '',
+      '총 결제금액': r.fields.total ?? null,
+      '과세 공급가액': r.fields.taxableSupply ?? null,
+      면세: r.fields.taxFree ?? null,
+      부가세: r.fields.vat ?? null,
+      '비용처리 금액': r.expenseAmount ?? null,
+      '포인트 사용액': p.pointsUsed ?? null,
+      '포인트 적용 방식': p.pointMode ? modeNames[p.pointMode] : '',
+      '카드 승인금액': p.cardPaid ?? null,
+      '쿠폰 할인금액': p.couponDiscount ?? null,
+      보증금: p.deposit ?? null,
+      상태: ({unverified:'검증 전',match:'정상',warn:'확인 필요',mismatch:'불일치',confirmed:'검증 완료'})[r.verifyStatus],
+    };
+  });
+  XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(detail), '결제 상세');
   const buf = XLSX.write(wb, { type: 'buffer', bookType: 'xlsx' }) as Buffer;
   const filename = `영수증_입력목록_${label}.xlsx`;
   return new Response(new Uint8Array(buf), {

@@ -1,4 +1,5 @@
 import 'server-only';
+import { assessPayment, extraKeys, extraLabels, modeNames, paymentOf, type Payment } from './domestic';
 import type { CheckStatus, FieldCheck, ReceiptFields, VerifyResult } from './types';
 import { digits, toInt } from './http';
 
@@ -24,8 +25,8 @@ export function validBizNo(v: unknown): string | null {
 const date = (v: unknown) => (v ? String(v).slice(0, 10) : null);
 
 /** DB receipts 행 → 사원 입력값 */
-export function fromReceipt(r: any): Side {
-  return { vendor: r.vendor ?? null, bizNo: digits(r.biz_no), paidAt: date(r.paid_at), total: r.total ?? null, taxableSupply: r.taxable_supply ?? null, taxFree: r.tax_free ?? null, vat: r.vat ?? null };
+export function fromReceipt(r: any): Side & Payment {
+  return { ...paymentOf(r.ai_raw?.mobilePayment), vendor: r.vendor ?? null, bizNo: digits(r.biz_no), paidAt: date(r.paid_at), total: r.total ?? null, taxableSupply: r.taxable_supply ?? null, taxFree: r.tax_free ?? null, vat: r.vat ?? null };
 }
 
 /**
@@ -69,8 +70,15 @@ const norm = (s: string | null) => (s ?? '').replace(/\(주\)|㈜|주식회사|\
 
 const rank: Record<CheckStatus, number> = { ok: 0, warn: 1, mismatch: 2 };
 
-export function buildChecks(receiptId: string, me: Side, ai: Side | null, v: Voucher | null): VerifyResult {
+export function buildChecks(receiptId: string, me: Side & Payment, ai: Side | null, v: Voucher | null): VerifyResult {
   const checks: FieldCheck[] = [];
+  const payment = paymentOf(me);
+  const { review, error } = assessPayment({ ...payment, total: me.total ?? undefined,
+    taxableSupply: me.taxableSupply ?? undefined, taxFree: me.taxFree ?? undefined, vat: me.vat ?? undefined });
+  const warning = review || error;
+  const split = payment.pointMode === 'split' && payment.cardPaid != null &&
+    payment.cardPaid + (payment.pointsUsed ?? 0) === me.total;
+  const cardVoucher = split && v?.total === payment.cardPaid;
   const val = (x: string | number | null | undefined) => (x === null || x === undefined || x === '' ? undefined : x);
 
   // 1) 항목별 비교. 금액은 1원 차이도 불일치, 거래처 표기·사업자번호만 다르면 참고(warn)
@@ -94,8 +102,8 @@ export function buildChecks(receiptId: string, me: Side, ai: Side | null, v: Vou
     } else if (f.key === 'bizNo') {
       if (others.some((x) => x !== a)) { status = 'warn'; message = '사업자번호가 달라요 (참고)'; }
     } else if (c !== null && c !== a) {
-      status = 'mismatch';
-      message = f.money ? `전표와 ${Math.abs(Number(a) - Number(c)).toLocaleString('ko-KR')}원 차이` : '전표와 달라요';
+      status = cardVoucher && f.money ? 'warn' : 'mismatch';
+      message = cardVoucher && f.money ? '전표 금액이 카드 승인액과 같아요. 포인트 결제분과 세액을 확인해 주세요.' : f.money ? `전표와 ${Math.abs(Number(a) - Number(c)).toLocaleString('ko-KR')}원 차이` : '전표와 달라요';
     } else if (b !== null && b !== a) {
       status = 'warn';
       message = 'AI 판독값과 달라요. 영수증 원본을 확인해 주세요';
@@ -103,17 +111,24 @@ export function buildChecks(receiptId: string, me: Side, ai: Side | null, v: Vou
     checks.push({ field: f.field, label: f.label, receipt: val(a), ai: val(b), voucher: val(c), status, message });
   }
 
+  for (const field of extraKeys) {
+    if (payment[field] != null) checks.push({field, label: extraLabels[field], receipt: payment[field], status: 'ok'});
+  }
+  if (payment.pointMode || (warning && Object.keys(payment).length)) {
+    checks.push({ field: 'pointMode', label: '결제 내역', receipt: payment.pointMode ? modeNames[payment.pointMode] : undefined,
+      status: warning ? 'warn' : 'ok', message: warning || undefined });
+  }
   // 2) 비용처리 금액 (총액 − 부가세) vs 전표 비용행
   const exp = me.total !== null ? me.total - (me.vat ?? 0) : null;
   if (v?.expenseAmount != null && exp !== null) {
     const ok = v.expenseAmount === exp;
-    checks.push({ field: 'expenseAmount', label: '비용처리 금액', receipt: exp, voucher: v.expenseAmount, status: ok ? 'ok' : 'mismatch', message: ok ? undefined : `전표 비용 ${Math.abs(v.expenseAmount - exp).toLocaleString('ko-KR')}원 차이` });
+    checks.push({ field: 'expenseAmount', label: review ? '비용처리 금액 (임시)' : '비용처리 금액', receipt: exp, voucher: v.expenseAmount, status: ok ? 'ok' : cardVoucher ? 'warn' : 'mismatch', message: ok ? undefined : `전표 비용 ${Math.abs(v.expenseAmount - exp).toLocaleString('ko-KR')}원 차이` });
   }
 
   // 3) 규칙 검산 (사원 입력 기준)
   if (me.total !== null && me.taxableSupply !== null) {
-    const sum = me.taxableSupply + (me.taxFree ?? 0) + (me.vat ?? 0);
-    checks.push({ field: 'rule:sum', label: '합계 검산', receipt: sum, voucher: me.total, status: sum === me.total ? 'ok' : 'warn', message: sum === me.total ? undefined : `공급가액+면세+부가세 = ${sum.toLocaleString('ko-KR')}원, 총액과 달라요 (봉투값·할인 확인)` });
+    const sum = me.taxableSupply + (me.taxFree ?? 0) + (me.vat ?? 0) + (payment.deposit ?? 0);
+    checks.push({ field: 'rule:sum', label: '합계 검산', receipt: sum, voucher: me.total, status: sum === me.total ? 'ok' : 'warn', message: sum === me.total ? undefined : `공급가액+면세+부가세+보증금 = ${sum.toLocaleString('ko-KR')}원, 총액과 달라요 (봉투값·할인 확인)` });
   }
   if (me.taxableSupply !== null && me.vat !== null && me.vat > 0) {
     const ok = Math.abs(me.taxableSupply * 0.1 - me.vat) <= 1;

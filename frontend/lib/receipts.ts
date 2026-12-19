@@ -1,4 +1,5 @@
 import 'server-only';
+import { assessPayment, extraKeys, paymentOf, type Payment } from './domestic';
 import type { Companion, ReceiptCreate, ReceiptRow } from './types';
 import { signedUrl } from './supabase';
 import { digits, toInt } from './http';
@@ -6,7 +7,7 @@ import { digits, toInt } from './http';
 /* eslint-disable @typescript-eslint/no-explicit-any */
 
 /** API 요청(camelCase) → DB 행(snake_case). 보낸 항목만 넣는다. */
-export function toDbRow(b: Partial<ReceiptCreate>): Record<string, unknown> {
+export function toDbRow(b: Partial<ReceiptCreate>, before?: Record<string, any>): Record<string, unknown> {
   const row: Record<string, unknown> = {};
   const set = (k: string, v: unknown) => {
     if (v !== undefined) row[k] = v;
@@ -30,13 +31,26 @@ export function toDbRow(b: Partial<ReceiptCreate>): Record<string, unknown> {
   set('is_foreign', b.isForeign);
   set('currency', b.currency);
   set('items', b.items);
-  if (b.aiRaw !== undefined) {
-    row.ai_raw = b.aiRaw;
-    row.ai_status = b.aiRaw ? 'done' : 'failed';
+  // 이미 있는 JSON 열에 사용자 확인 결제내역을 별도 보관한다. AI 판독값(fields)과 섞지 않는다.
+  const payment = paymentOf({ ...paymentOf(before?.ai_raw?.mobilePayment), ...b });
+  const changed = extraKeys.some(k => b[k] !== undefined) || b.pointMode !== undefined;
+  if (changed || b.aiRaw !== undefined) {
+    const raw = b.aiRaw === undefined ? before?.ai_raw : b.aiRaw;
+    const meta = { ...(raw && typeof raw === 'object' && !Array.isArray(raw) ? raw : {}) };
+    delete meta.mobilePayment;
+    if (Object.keys(payment).length) meta.mobilePayment = payment;
+    row.ai_raw = Object.keys(meta).length ? meta : null;
+    if (b.aiRaw !== undefined) row.ai_status = b.aiRaw ? 'done' : 'failed';
   }
+  if (needsReview({ ...before, ...row }, payment)) row.verify_status = 'warn';
   return row;
 }
 
+export function needsReview(r: Record<string, any>, payment: Payment = paymentOf(r.ai_raw?.mobilePayment)) {
+  if (!Object.keys(payment).length) return false;
+  const result = assessPayment({ ...payment, total: r.total, taxableSupply: r.taxable_supply, taxFree: r.tax_free, vat: r.vat });
+  return !!(result.review || result.error);
+}
 export function companionRows(receiptId: string, list: Companion[] = []) {
   return list
     .map((c) =>
@@ -59,8 +73,9 @@ export async function toApiRow(r: any): Promise<ReceiptRow> {
     id: r.id,
     employeeId: r.employee_id,
     imagePath: r.image_path,
-    imageUrl: await signedUrl(r.image_path),
+    imageUrl: /^(private-receipts|manual)\//.test(r.image_path) ? null : await signedUrl(r.image_path),
     fields: {
+      ...paymentOf(r.ai_raw?.mobilePayment),
       bizNo: r.biz_no ?? undefined,
       vendor: r.vendor ?? undefined,
       paidAt: r.paid_at ?? undefined,
@@ -74,7 +89,7 @@ export async function toApiRow(r: any): Promise<ReceiptRow> {
       currency: r.currency ?? undefined,
       items: r.items ?? undefined,
     },
-    expenseAmount: r.expense_amount,
+    expenseAmount: r.verify_status !== 'confirmed' && needsReview(r) ? null : r.expense_amount,
     accountCode: r.account_code,
     subAccountCode: r.sub_account_code,
     projectId: r.project_id,

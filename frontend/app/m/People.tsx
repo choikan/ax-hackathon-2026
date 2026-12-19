@@ -1,17 +1,10 @@
 import { sensitive } from "./privacy";
 import { useEffect, useState } from "react";
-import { lookup, type Guest, type Option } from "./receipt";
+import { employeeLabel, lookup, type Guest, type Option } from "./receipt";
 import s from "./mobile.module.css";
 
-export function employeeLabel(person: Option) {
-  const name = person.mock ? "[임시] " + person.name : person.name.slice(0, 1) + "**";
-  const id = person.mock ? person.id : "•••" + (person.id.length > 3 ? person.id.slice(-3) : "");
-  return name + (person.dept ? " · " + person.dept : "") + " (" + id + ")";
-}
 export function guestLabel(g: Guest) {
-  return "externalName" in g
-    ? g.externalName.slice(0, 1) + "** · 외부"
-    : g.employeeName.slice(0, 1) + "**";
+  return "externalName" in g ? g.externalName.slice(0, 1) + "** · 외부" : g.employeeName.slice(0, 1) + "**";
 }
 
 export function People({
@@ -38,8 +31,7 @@ export function People({
         const list = await lookup("employees", q.trim());
         if (cancelled) return;
         const available = list.filter(
-          (row) =>
-            row.id !== person?.id && !guests.some((g) => "employeeId" in g && g.employeeId === row.id),
+          (row) => row.id !== person?.id && !guests.some((g) => "employeeId" in g && g.employeeId === row.id),
         );
         setRows(available);
         note(available.length ? "" : "선택 가능한 사원이 없어요.");
@@ -62,7 +54,7 @@ export function People({
       <input
         aria-label={person ? "동반 사원 검색" : "등록 사원 검색"}
         value={q}
-        placeholder="이름 또는 사번 검색"
+        placeholder="이름 또는 부서 두 글자 이상"
         autoComplete="off"
         onChange={(e) => {
           if (!sensitive(e.target.value)) reset(e.target.value);
@@ -87,7 +79,16 @@ export function People({
   );
   return (
     <section className={s.card}>
-      <h2>등록 사원</h2>
+      <h2>
+        등록 사원
+        {person && (
+          <span className={s.done} aria-label="선택 완료">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M5 12l4 4L19 6" />
+            </svg>
+          </span>
+        )}
+      </h2>
       {person ? (
         <div className={s.row}>
           <strong>{employeeLabel(person)}</strong>
@@ -156,7 +157,14 @@ export function People({
           )}
           {guests.map((g, i) => (
             <div key={i} className={s.row}>
-              {guestLabel(g)}
+              <span className={s.validated}>
+                <span className={s.done} aria-label="추가 완료">
+                  <svg viewBox="0 0 24 24" aria-hidden="true">
+                    <path d="M5 12l4 4L19 6" />
+                  </svg>
+                </span>
+                {guestLabel(g)}
+              </span>
               <button
                 type="button"
                 className={s.link}

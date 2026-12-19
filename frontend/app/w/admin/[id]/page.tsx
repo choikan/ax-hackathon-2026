@@ -1,13 +1,13 @@
 'use client';
 import Link from 'next/link';
 import { useParams, useRouter, useSearchParams } from 'next/navigation';
-import { Suspense, useCallback, useEffect, useState } from 'react';
+import { Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import type { FieldCheck, ReceiptRow, VerifyResult } from '@/lib/types';
-import { analyzeReceipt, confirmReceipts, fetchNames, fetchReceipt, fetchReceipts, fetchVerify, type Names } from '../../_lib/data';
+import { analyzeReceipt, confirmReceipts, fetchNames, fetchReceipt, fetchReceipts, fetchVerify, markSampled, recordSeconds, type Names } from '../../_lib/data';
 import { bizNoText, bucketOf, maskName, ruleChecks, won, type Bucket } from '../../_lib/format';
 import { Badge, ImageModal, LoadError } from '../../_ui/parts';
 
-const MONEY = new Set(['total', 'taxableSupply', 'taxFree', 'vat', 'expenseAmount']);
+const MONEY = new Set(['total', 'taxableSupply', 'taxFree', 'vat', 'expenseAmount', 'deposit', 'pointsUsed', 'cardPaid', 'couponDiscount']);
 function show(field: string, v: string | number | undefined | null) {
   if (v === undefined || v === null || v === '') return '-';
   if (MONEY.has(field)) return typeof v === 'number' ? won(v) : won(Number(String(v).replace(/[^0-9.-]/g, '')));
@@ -36,6 +36,10 @@ function Detail() {
   const [error, setError] = useState('');
   const [zoom, setZoom] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [showAll, setShowAll] = useState(false);
+  const opened = useRef(Date.now());
+  const act = useRef<() => void>(() => {});
+  const hasImg = useRef(false);
   const [reading, setReading] = useState(false);
   const [readMsg, setReadMsg] = useState('');
 
@@ -59,7 +63,12 @@ function Detail() {
     setR(null);
     setV(undefined);
     fetchReceipt(id)
-      .then((row) => { setR(row); return fetchVerify(row).then(setV); })
+      .then((row) => {
+        setR(row);
+        opened.current = Date.now();
+        if (row.verifyStatus === 'match') markSampled(row.id); // 정상 건을 사람이 직접 열어 봄 → 일괄 확인 전 표본으로 인정
+        return fetchVerify(row).then(setV);
+      })
       .catch((e) => setError(e.message));
     fetchNames().then(setNames);
   }, [id]);
@@ -69,7 +78,8 @@ function Detail() {
     if (!r) return;
     setBusy(true);
     try {
-      await confirmReceipts([r.id]);
+      await confirmReceipts([r.id], sp.get('sample') ? 'admin · 표본 확인' : 'admin');
+      recordSeconds((Date.now() - opened.current) / 1000);
       // 다음 건: 같은 탭에서 아직 안 본 것 → 없으면 불일치·확인 필요 → 없으면 검토함
       const list = await fetchReceipts();
       const open = list.filter((x) => x.id !== r.id && x.verifyStatus !== 'confirmed');
@@ -82,6 +92,22 @@ function Detail() {
     }
   }
 
+  hasImg.current = !!r?.imageUrl;
+  act.current = () => { if (r && r.verifyStatus !== 'confirmed' && !busy) void confirmAndNext(); };
+  // 키보드 처리: Enter 검증 확인 후 다음 건, Z 사진 확대, Esc 검토함으로 (입력칸에 있을 땐 무시)
+  useEffect(() => {
+    const h = (e: KeyboardEvent) => {
+      const t = e.target as HTMLElement | null;
+      if (e.metaKey || e.ctrlKey || e.altKey || (t && /^(INPUT|TEXTAREA|SELECT|BUTTON)$/.test(t.tagName))) return;
+      if (zoom) return; // 확대 창이 열려 있으면 Esc는 창이 처리
+      if (e.key === 'Enter') { e.preventDefault(); act.current(); }
+      else if ((e.key === 'z' || e.key === 'Z') && hasImg.current) setZoom(true);
+      else if (e.key === 'Escape') router.push(`/w/admin?tab=${tab ?? 'mismatch'}`);
+    };
+    window.addEventListener('keydown', h);
+    return () => window.removeEventListener('keydown', h);
+  }, [zoom, router, tab]);
+
   if (error) return <div className="ax-stack"><Link href="/w/admin" className="ax-btn ax-btn-secondary" style={{ alignSelf: 'flex-start' }}>검토함으로</Link><LoadError message={error} onRetry={load} /></div>;
   if (!r) return <div className="ax-empty">불러오는 중</div>;
 
@@ -89,6 +115,8 @@ function Detail() {
   const noVoucher = !!v && v.checks.every((c) => c.voucher === undefined || c.voucher === null || c.voucher === '');
   const rules = ruleChecks(r.fields);
   const bad = checks.filter((c) => c.status !== 'ok').length;
+  // 다른 항목만 먼저 보여 주고 일치 항목은 접는다 (모두 일치면 전부 보여 줌)
+  const visible = showAll || bad === 0 ? checks : checks.filter((c) => c.status !== 'ok');
   const f = r.fields;
 
   return (
@@ -101,7 +129,10 @@ function Detail() {
         {r.verifyStatus === 'confirmed' ? (
           <span className="ax-muted">검증 확인된 영수증이에요</span>
         ) : (
-          <button className="ax-btn ax-btn-primary" onClick={confirmAndNext} disabled={busy}>{busy ? '처리 중' : '검증 확인 후 다음 건'}</button>
+          <>
+            <span className="ax-muted" style={{ fontSize: 13 }}>Enter 확인 · Z 확대 · Esc 목록</span>
+            <button className="ax-btn ax-btn-primary" onClick={confirmAndNext} disabled={busy}>{busy ? '처리 중' : '검증 확인 후 다음 건'}</button>
+          </>
         )}
       </div>
 
@@ -111,7 +142,7 @@ function Detail() {
             // eslint-disable-next-line @next/next/no-img-element
             <img src={r.imageUrl} alt="영수증 사진" className="ax-thumb" onClick={() => setZoom(true)} />
           ) : (
-            <div className="ax-thumb ax-thumb-empty">사진 없음</div>
+            <div className="ax-thumb ax-thumb-empty">{r.imagePath?.startsWith("private-receipts/") ? "원본 영수증은 비공개 보관 중입니다" : "사진 없음"}</div>
           )}
           <dl className="ax-kv">
             <dt>제출자</dt><dd>{maskName(r.employeeId)}</dd>
@@ -142,7 +173,7 @@ function Detail() {
               <table className="ax-table">
                 <thead><tr><th>항목</th><th className="r">사원 입력</th><th className="r">AI 판독</th><th className="r">ERP 전표</th><th>판정</th></tr></thead>
                 <tbody>
-                  {checks.flatMap((c, i) => {
+                  {visible.flatMap((c, i) => {
                     const tone = c.status === 'mismatch' ? 'is-danger' : c.status === 'warn' ? 'is-warning' : '';
                     const out = [
                       <tr key={i} className={tone}>
@@ -164,6 +195,11 @@ function Detail() {
                 </tbody>
               </table>
             </div>
+            {bad > 0 && checks.length > bad && (
+              <button className="ax-btn ax-btn-secondary" style={{ marginTop: 12 }} onClick={() => setShowAll(!showAll)}>
+                {showAll ? '일치 항목 접기' : `일치 항목 ${checks.length - bad}개 보기`}
+              </button>
+            )}
           </section>
 
           <section className="ax-panel">
